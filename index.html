@@ -27,6 +27,11 @@ h3{font:700 22px/1.15 var(--sans);margin:0}
 .lede{color:var(--mute);margin:0 0 22px;max-width:70ch}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
 /* home */
+.askgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.askcol{border-top:4px solid var(--c);background:var(--panel2);border-radius:12px;padding:12px 14px}.askcol h3{margin:0 0 8px;font-size:15.5px;color:var(--c)}
+.askq{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line);cursor:pointer;font-size:14.5px}.askq:first-of-type{border-top:0}
+.askq input{width:18px;height:18px;margin-top:3px;accent-color:var(--teal);flex:none}.askq b{display:block;font-weight:600}.askq small{display:block;color:var(--mute);font-size:13px;line-height:1.4}
+.askq input:checked+span{opacity:.55}.askq input:checked+span b{text-decoration:line-through}
 .vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
 .vbox{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-top:6px solid var(--c);border-radius:14px;padding:20px 20px 18px;display:flex;flex-direction:column;gap:8px;min-height:170px;transition:transform .15s,box-shadow .15s}
 .vbox:hover{transform:translateY(-3px);box-shadow:0 10px 24px -14px light-dark(#0c1b2e66,#000)}
@@ -188,6 +193,7 @@ pre.esc{margin:0;max-height:260px;overflow:auto;padding:10px 12px;background:var
   <h1>Where am I? Field toolkit for blind troubleshooting calls</h1>
   <p class="lede">Pick the device you're logged into. You'll get the exact read-only commands to run, a box to paste the output, and an instant read: what's behind each port, and what ping and traceroute are really telling you. Everything runs in this page.</p>
   <div class="vgrid" id="vgrid"></div>
+  <div id="ask" hidden style="margin-top:14px"></div>
   <div class="how card" style="margin-top:22px">
     <div><b>1 · Pick the vendor</b>Commands are tailored to that platform's CLI.</div>
     <div><b>2 · Run and paste</b>Read-only show/get/ping commands. Paste raw output, prompts and all.</div>
@@ -1713,11 +1719,53 @@ function routeLookup(q){
 }
 /* ---------- home + routing ---------- */
 function renderHome(){
-  $('vgrid').innerHTML=Object.entries(VENDORS).map(([k,v])=>`<button class="vbox" data-v="${k}" style="--c:var(--${v.c})">
+  $('vgrid').innerHTML=`<button class="vbox askbox" data-ask="1" style="--c:var(--blue)" aria-expanded="${!$('ask').hidden}"><h3>Before you start</h3><span class="sub">Questions to ask on the call, then a bottom-up check from physical cabling to the application.</span><span class="caps"><span class="cap ok">Changes</span><span class="cap ok">OSI checklist</span><span class="cap ok">Copy as notes</span></span><span class="go">${$('ask').hidden?'Open checklist ↓':'Hide checklist ↑'}</span></button>`+Object.entries(VENDORS).map(([k,v])=>`<button class="vbox" data-v="${k}" style="--c:var(--${v.c})">
     <h3>${esc(v.name)}</h3><span class="sub">${esc(v.sub)}</span>
     <span class="caps"><span class="cap ${v.where==='ok'?'ok':'part'}">Where am I${v.where==='ok'?'':' · ARP + routes'}</span><span class="cap ok">Ping &amp; traceroute</span><span class="cap ${['fortinet','paloalto'].includes(k)?'ok':'part'}">IPsec${['fortinet','paloalto'].includes(k)?'':' · common errors'}</span></span>
     <span class="go">Open →</span></button>`).join('');
 }
+const ASK=[
+ ['Ask first: what changed?','blue',[
+  ['Any configuration change?','Firewall policy, NAT, routing, VPN, switch config: by whom, and when?'],
+  ['Any hardware or software change?','Upgrade, patch, firmware, new module or SFP, device replaced or rebooted'],
+  ['Any migration in progress?','Data-centre or cloud move, new ISP, firewall or switch replacement, IP re-addressing'],
+  ['Any physical or virtual link change?','Re-cabling, new patch, port moved, VM migrated, vSwitch or port-group changed'],
+  ['Any provider or third-party work?','ISP maintenance, cloud provider incident, peer side of a VPN changed, certificates renewed'],
+  ['When did it start, and is it constant or intermittent?','An exact time lets you match it to logs, changes and alerts'],
+  ['Who and what is affected, and what still works?','One user, one site, one app or everyone? A working comparison narrows it fast'],
+  ['Source, destination and port?','The exact IPs, port and protocol of a failing flow, plus the error message users see']]],
+ ['Layer 1 · Physical','teal',[
+  ['Link up on both ends?','Interface status, link lights; for VMs, is the vNIC connected?'],
+  ['Errors on the port?','CRC, input errors and drops increasing; swap cable, SFP or port to test'],
+  ['Speed and duplex match?','Auto vs fixed mismatches cause slow, lossy links'],
+  ['Power and hardware healthy?','PSU, fans, optics light levels, HA cabling']]],
+ ['Layer 2 · Data link','green',[
+  ['Right VLAN?','Access VLAN on the host port; VLAN allowed on every trunk in the path'],
+  ['MAC learned where expected?','MAC address table on the switch, ARP entry complete on the gateway'],
+  ['Spanning tree stable?','Blocked ports, recent topology changes, loops'],
+  ['Duplicate IP or MAC?','The same IP seen with two MACs (this tool flags it)'],
+  ['Port-channel / LACP healthy?','All members up and bundled, same config on both sides']]],
+ ['Layer 3 · Network','amber',[
+  ['IP, mask and gateway correct?','On the host and on the interface it uses'],
+  ['Route there AND back?','Check both directions; missing return routes look like a one-way outage'],
+  ['NAT as expected?','Source and destination NAT, and overlapping subnets'],
+  ['VPN or SD-WAN path up?','Tunnel state, SLA status, which member is chosen'],
+  ['MTU problems?','Small packets work, big ones fail: test with don\'t-fragment pings']]],
+ ['Layer 4 · Ports & sessions','pink',[
+  ['Is the port allowed?','Firewall policy and ACL hits for the exact source, destination and port'],
+  ['Does a session form?','Session table, TCP handshake completes, no resets'],
+  ['Is the service listening?','On the server: correct port, local firewall, the service actually running'],
+  ['Timeouts or asymmetry?','Idle timeouts, stateful firewalls seeing only one direction']]],
+ ['Layer 7 · Application','slate',[
+  ['Does DNS resolve correctly?','The right IP, from the client\'s own DNS server'],
+  ['Certificates valid?','Expired, untrusted, or a name mismatch; SSL inspection in the path'],
+  ['Proxy, authentication or licensing?','Proxy settings, SSO/LDAP, licence or subscription expired'],
+  ['What do the application logs say?','Error codes often point straight back to a lower layer']]]];
+function renderAsk(){const el=$('ask');let n=0;
+  el.innerHTML=`<div class="card"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">Before you start: questions to ask</h2><div class="row" style="gap:8px"><button id="askcopy">Copy as call notes</button><button id="askclear">Clear ticks</button></div></div>
+  <p class="note" style="margin:6px 0 12px">Ask about changes first: most outages follow one. Then work bottom-up, from physical cabling to the application, and tick each item as you rule it out.</p>
+  <div class="askgrid">${ASK.map(([t,c,qs])=>`<div class="askcol" style="--c:var(--${c})"><h3>${t}</h3>${qs.map(([q,d])=>`<label class="askq"><input type="checkbox" data-q="${n++}"><span><b>${esc(q)}</b><small>${esc(d)}</small></span></label>`).join('')}</div>`).join('')}</div></div>`}
+function askText(){let n=0;const L=['Troubleshooting checklist · '+new Date().toLocaleString(),''];for(const[t,,qs]of ASK){L.push(t);for(const[q]of qs){const c=$('ask').querySelector(`[data-q="${n++}"]`);L.push(`  [${c&&c.checked?'x':' '}] ${q}`)}L.push('')}return L.join('\n')}
 function route(){
   const h=location.hash.slice(1),[v,t]=h.split('-');
   if(!VENDORS[v]){cv=null;$('home').hidden=false;$('vendor').hidden=true;document.title='Where Am I — Field Toolkit';return}
@@ -1734,7 +1782,8 @@ function route(){
 const go=h=>{if(location.hash.slice(1)===h)route();else location.hash=h};
 
 /* ---------- events ---------- */
-$('vgrid').addEventListener('click',e=>{const b=e.target.closest('.vbox');if(b)go(b.dataset.v)});
+$('vgrid').addEventListener('click',e=>{const b=e.target.closest('.vbox');if(!b)return;if(b.dataset.ask){const el=$('ask');if(!el.innerHTML)renderAsk();el.hidden=!el.hidden;renderHome();if(!el.hidden)el.scrollIntoView({behavior:'smooth',block:'start'});return}go(b.dataset.v)});
+$('ask').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='askcopy')copy(askText(),b);if(b.id==='askclear')$('ask').querySelectorAll('input').forEach(i=>i.checked=false)});
 /* global Home + theme */
 const curTheme=()=>document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
 function setTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('wai-theme',t)}catch(e){}paintTheme()}
