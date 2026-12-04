@@ -1719,10 +1719,10 @@ function routeLookup(q){
 }
 /* ---------- home + routing ---------- */
 function renderHome(){
-  $('vgrid').innerHTML=Object.entries(VENDORS).map(([k,v])=>`<button class="vbox" data-v="${k}" style="--c:var(--${v.c})">
+  $('vgrid').innerHTML=`<button class="vbox askbox" data-ask="1" style="--c:var(--blue)" aria-expanded="${!$('ask').hidden}"><h3>Before you start</h3><span class="sub">Questions to ask on the call, then a bottom-up check from physical cabling to the application.</span><span class="caps"><span class="cap ok">Changes</span><span class="cap ok">OSI checklist</span><span class="cap ok">Copy as notes</span></span><span class="go">${$('ask').hidden?'Open checklist ↓':'Hide checklist ↑'}</span></button>`+Object.entries(VENDORS).map(([k,v])=>`<button class="vbox" data-v="${k}" style="--c:var(--${v.c})">
     <h3>${esc(v.name)}</h3><span class="sub">${esc(v.sub)}</span>
     <span class="caps"><span class="cap ${v.where==='ok'?'ok':'part'}">Where am I${v.where==='ok'?'':' · ARP + routes'}</span><span class="cap ok">Ping &amp; traceroute</span><span class="cap ${['fortinet','paloalto'].includes(k)?'ok':'part'}">IPsec${['fortinet','paloalto'].includes(k)?'':' · common errors'}</span></span>
-    <span class="go">Open →</span></button>`).join('')+`<button class="vbox askbox" data-ask="1" style="--c:var(--blue)" aria-expanded="${!$('ask').hidden}"><h3>Before you start</h3><span class="sub">Questions to ask on the call, then a bottom-up check from physical cabling to the application.</span><span class="caps"><span class="cap ok">Changes</span><span class="cap ok">OSI checklist</span><span class="cap ok">Copy as notes</span></span><span class="go">${$('ask').hidden?'Open checklist ↓':'Hide checklist ↑'}</span></button>`;
+    <span class="go">Open →</span></button>`).join('');
 }
 const ASK=[
  ['Ask first: what changed?','blue',[
