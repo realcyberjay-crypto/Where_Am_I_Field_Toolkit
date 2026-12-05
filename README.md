@@ -12,11 +12,18 @@ Pick the device you're logged into (FortiGate, Palo Alto, Cisco, F5, Check Point
 - **Ping & traceroute** — loss, latency, jitter and MOS from ping; hop-by-hop traceroute analysis that separates real loss from ICMP rate limiting, spots latency steps, routing loops and geographic detours, and says where the problem is and whose network it's in. Optional RDAP/RIPEstat lookups add carrier and location for public hops.
 - **IPsec / VPN** — reads IKE debug and VPN logs, shows which negotiation stage failed and the likely root cause, compares both sides' proposals, and drafts a note for the peer's engineer.
 
+- **LLDP / CDP neighbours** — paste `show cdp/lldp neighbors detail`, `diagnose lldprx neighbor summary`, `show lldp neighbors all` or `lldpctl` and the map names the switch, AP or phone behind each port, with their port, model and management IP. Native VLAN and duplex mismatches are flagged.
+- **Ticket notes** — one click builds an editable note for ServiceNow or email: checklist, interfaces, neighbours, findings, path and VPN verdicts, next steps.
+- **Redact** — masks public IPs, MACs and hostnames on screen before you share it with a customer.
+- **Map export** — save the topology as PNG or SVG (opens in Visio / draw.io), or copy it to the clipboard.
+- **Search** — press ⌘K / Ctrl K (or /) to jump to any interface, finding or vendor and copy any command.
+- **Saved session** — pasted output and the map layout are kept in this browser so a refresh doesn't lose your work (Discard clears it).
+
 Each analysis ends with the exact next commands to run on that platform.
 
 ## Privacy
 
-Everything runs in your browser. Pasted output is never uploaded. The only network calls are optional and opt-in: public traceroute hop IPs for WHOIS/location lookups, and the vendor-list update (downloads the public OUI file).
+Everything runs in your browser. Pasted output is never uploaded; the saved session lives only in this browser's local storage. The only network calls are optional and opt-in: public traceroute hop IPs for WHOIS/location lookups, and the vendor-list update (downloads the public OUI file).
 
 ## Use it offline
 
