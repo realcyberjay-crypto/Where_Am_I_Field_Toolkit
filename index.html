@@ -691,7 +691,7 @@ const VENDORS={
   wc:[['config system console\nset output standard\nend','Turn off --More-- paging (once per session)'],['get system status','Model, version, HA mode'],['get system arp','Neighbours: IP, MAC, port'],['get router info routing-table all','Finds upstream and routed networks'],['get system interface physical','Port IPs, status, speed'],['diagnose lldprx neighbor summary','Optional: the switch on each port (needs set lldp-reception enable on the interface). FortiOS 7.6.3+: diagnose lldp rx neighbor summary']],
   pc:[['execute ping-options repeat-count 100','Send 100 pings instead of 5'],['execute ping {ip}','Loss, latency, jitter'],['execute traceroute {ip}','Path, hop by hop'],['execute ping-options source <interface-ip>','Optional: ping from a specific interface']]},
  paloalto:{name:'Palo Alto',sub:'PAN-OS firewalls',os:'PAN-OS',c:'amber',where:'part',
-  wc:[['set cli pager off','Turn off paging'],['show arp all','Neighbours: IP, MAC, interface'],['show routing route','Finds upstream and routed networks (legacy routing engine)'],['show advanced-routing route','Use this instead if Advanced Routing is enabled (PAN-OS 10.2+)'],['show lldp neighbors all','Optional: the switch on each port (LLDP must be enabled on the interface)']],
+  wc:[['set cli pager off','Turn off paging'],['show arp all','Neighbours: IP, MAC, interface'],['show routing route','Finds upstream and routed networks (legacy routing engine)'],['show advanced-routing route','Use this instead if Advanced Routing is enabled (PAN-OS 10.2+)'],['show lldp neighbors all','Optional: the switch on each port (LLDP must be enabled on the interface)'],['show interface all','Port speed, duplex and link state, plus zone, virtual router and IP per interface']],
   pc:[['ping count 100 host {ip}','Loss, latency (uses the MGT port by default)'],['ping source <interface-ip> count 100 host {ip}','From a data-plane interface: usually what you want'],['traceroute host {ip}','Path (from MGT)'],['traceroute source <interface-ip> host {ip}','Path from a data-plane interface']]},
  cisco:{name:'Cisco',sub:'IOS / IOS-XE routers and switches',os:'Cisco IOS',c:'blue',where:'ok',
   wc:[['terminal length 0','Turn off paging'],['show ip arp','Neighbours: IP, MAC, interface'],['show ip route','Finds upstream and routed networks'],['show ip interface brief','Interface IPs and status'],['show cdp neighbors detail','Switches, APs and phones on each port: name, model, port, IP'],['show lldp neighbors detail','Same for non-Cisco neighbours, if LLDP is on']],
@@ -764,6 +764,7 @@ function vendorOf(mac){
   if(h.startsWith('0007b400'))return{v:'GLBP virtual MAC',k:'fhrp',p:'GLBP',g:parseInt(h.slice(8,10),16)};
   if(h.startsWith('00090f09'))return{v:'FortiGate HA virtual MAC',k:'ha'};
   if(h.startsWith('001b1700'))return{v:'PAN-OS HA virtual MAC',k:'ha'};
+  if(h==='123456789abc')return{v:'Azure virtual network fabric',k:'net',az:1};
   if(h.startsWith('00155d'))return{v:'Microsoft Hyper-V',k:'virt'};
   if(h.startsWith('525400'))return{v:'QEMU / KVM',k:'virt'};
   if(h.startsWith('00163e'))return{v:'Xen',k:'virt'};
@@ -790,6 +791,8 @@ const RX={
  fgIf:/^\s*==\s*\[([^\]]+)\]/,
  fgIp:new RegExp('^\\s*ip:\\s*'+IP+'\\s+'+IP),
  fgSt:/^\s*status:\s*(\S+)/i,fgSp:/^\s*speed:\s*(.+)$/i,
+ paHw:/^\s*((?:ethernet\d+\/\d+|ae\d+)(?:\.\d+)?)\s+\d+\s+(\S+)\s+([0-9a-f]{2}(?::[0-9a-f]{2}){5})\s*$/i,
+ paLg:new RegExp('^\\s*((?:ethernet\\d+\\/\\d+|ae\\d+|tunnel|vlan|loopback)(?:\\.\\d+)?)\\s+\\d+\\s+\\d+\\s+(.*?)\\s*(?:'+IP+'\\/(\\d{1,2})|N\\/A)\\s*$','i'),
  ciIf:/^\s*(\S+)\s+(\d{1,3}(?:\.\d{1,3}){3}|unassigned)\s+\S+\s+\S+\s+(administratively down|up|down)\s+(up|down)\s*$/i,
  ipO:new RegExp('^\\d+:\\s+(\\S+?)(?:@\\S+)?\\s+inet\\s+'+IP+'\\/(\\d{1,2})'),
  panAny:new RegExp('^\\s*'+IP+'\\/(\\d{1,2})\\s+(.*?)\\s((?:ethernet\\d+\\/\\d+|ae\\d+|tunnel|vlan|loopback)(?:\\.\\d+)?)\\s*$','i'),
@@ -837,6 +840,8 @@ function parse(text,os){
     if(cur&&(m=line.match(RX.fgIp))){if(m[1]!=='0.0.0.0'){cur.ip=m[1];cur.p=m2p(m[2])}continue}
     if(cur&&(m=line.match(RX.fgSt))){cur.status=m[1].toLowerCase();continue}
     if(cur&&(m=line.match(RX.fgSp))){cur.speed=m[1].trim();continue}
+    if(m=line.match(RX.paHw)){const f=IF(m[1]),x=m[2].match(/^(.*)\/(.*)\/(up|down)/i);if(x){f.status=x[3].toLowerCase();const sp=/^\d+$/.test(x[1])?(+x[1]>=1000?(+x[1]/1000)+' Gbps':x[1]+' Mbps'):'';f.speed=sp?sp+(/^(full|half)$/i.test(x[2])?' · '+x[2].toLowerCase()+' duplex':''):(f.status==='down'?'— (link down)':'')}f.mac=m[3].toLowerCase();continue}
+    if(m=line.match(RX.paLg)){const f=IF(m[1]),t=m[2].split(/\s+/).filter(Boolean),vr=t.find(x=>/^vr:/i.test(x));if(vr)f.vr=vr.slice(3);const z=t.filter(x=>!/^vr:|^\d+$|^(N\/A|vwire|vlan:.*|ha)$/i.test(x));if(z.length)f.zone=z[0];if(m[3]&&m[3]!=='0.0.0.0'){f.ip=m[3];f.p=+m[4]}continue}
     if(m=line.match(RX.ciIf)){const f=IF(m[1]);if(m[2]!=='unassigned')f.ip=m[2];f.status=m[3].toLowerCase()==='up'&&m[4].toLowerCase()==='up'?'up':m[3].toLowerCase()}
   }
   /* F5 tmsh list blocks */
@@ -870,6 +875,7 @@ function analyse(R){
     const fh=real.filter(a=>a.vd.k==='fhrp'),infra=K('net')+K('fw')+K('fhrp')+K('ha');
     const notes=[];
     if(fh.length)notes.push(fh.map(a=>`${a.vd.p} group ${a.vd.g} VIP ${a.ip} → redundant gateway pair`).join('; '));
+    if(real.some(a=>a.vd.az))notes.push('Azure VNet: the fabric answers ARP for every IP with 12:34:56:78:9a:bc, so MAC vendors and LLDP cannot identify neighbours here');
     if(K('ha'))notes.push('HA cluster virtual MAC seen: a firewall HA pair is on this segment');
     if(K('lb'))notes.push('Load balancer present');
     if(K('phone'))notes.push(K('phone')+' IP phone(s)');
@@ -891,9 +897,10 @@ function analyse(R){
     if(inc.length)flags.push(['amber',`${inc.length} incomplete ARP on ${f.name}: ${inc.map(a=>a.ip).join(', ')}`,'Host down, wrong VLAN, or silently dropping ARP.',f.name,inc[0].ip]);
     for(const ip of [...new Set(real.filter(a=>ipMacs[a.ip].size>1).map(a=>a.ip))])flags.push(['red',`${ip} seen with ${ipMacs[ip].size} MACs on ${f.name}`,'Possible duplicate IP or failover in progress. Classic intermittent-drop cause.',f.name,ip]);
     const macIps={};for(const a of real)(macIps[a.mac]||(macIps[a.mac]=[])).push(a.ip);
-    for(const[mac,ips]of Object.entries(macIps))if(ips.length>3)flags.push(['blue',`${mac} answers for ${ips.length} IPs on ${f.name}`,'Router or proxy-ARP behind this port.',f.name]);
+    for(const[mac,ips]of Object.entries(macIps))if(ips.length>3&&mac!=='12:34:56:78:9a:bc')flags.push(['blue',`${mac} answers for ${ips.length} IPs on ${f.name}`,'Router or proxy-ARP behind this port.',f.name]);
     if(fh.length)flags.push(['blue',`${fh[0].vd.p} pair behind ${f.name}`,`VIP ${fh[0].ip}. Check both peers before blaming the firewall.`,f.name,fh[0].ip]);
   }
+  if(R.arp.some(a=>a.vd.az))flags.push(['blue','Azure virtual network detected','The Azure fabric answers ARP for every IP with 12:34:56:78:9a:bc, so neighbours cannot be told apart by MAC and LLDP/CDP will be empty. Work from the routing table, and check Azure route tables (UDRs) and NSGs for the rest.','']);
   if(!R.routes.some(r=>r.p===0)&&!noRoutes)flags.push(['amber','No default route found','Internet may be via policy route / SD-WAN, or missing.','']);
   if(noRoutes&&R.arp.length)flags.push(['blue','No routing table pasted','Roles are guessed from MAC vendors only. Add the route command for upstream/transit.','']);
   const order=['red','amber','blue'];flags.sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0]));
@@ -1751,7 +1758,7 @@ function renderDetail(){
       $('detail').innerHTML=look+(hits.length?table(hits,true):'<p class="note">No neighbours match.</p>');return}}
   if(!f){$('dh').textContent='Interface detail';$('detail').innerHTML='<p class="note">Tap a port on the map, or a flag on the left.</p>';return}
   $('dh').textContent=f.name+' — '+f.role[0];
-  const facts=[['IP',f.ip?f.ip+(f.p!=null?'/'+f.p:''):'—'],['Subnet',f.subnet||'—'],['Status',f.status||'—'],['Speed',f.speed||'—']];
+  const facts=[['IP',f.ip?f.ip+(f.p!=null?'/'+f.p:''):'—'],['Subnet',f.subnet||'—'],['Status',f.status||'—'],['Speed',f.speed||'—'],...(f.zone?[['Zone',f.zone]]:[]),...(f.vr?[['Virtual router',f.vr]]:[])];
   let h=`<div class="facts">${facts.map(([k,v])=>`<span>${k} <b>${esc(v)}</b></span>`).join('')}</div>`;
   const notes=[f.hint,...f.notes].filter(Boolean);
   if(notes.length)h+=`<ul style="margin:0 0 12px;padding-left:20px">${notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`;
@@ -2427,6 +2434,7 @@ const GLOSS=[
 ['MAC address','l2','The hardware address of a network interface, e.g. 00:50:56:9a:1b:2c.','48 bits, written as six pairs of hex. It only matters inside one Layer 2 segment: routers rewrite the MAC at every hop, so a MAC in the ARP table always belongs to something directly connected to that interface.'],
 ['OUI','l2','The first 3 bytes of a MAC address, which identify the maker.','Organizationally Unique Identifier, assigned by the IEEE. 00:50:56 is VMware, for example. The toolkit names neighbours from the IEEE list, so if you sanitise output, keep the first 3 bytes of each MAC real.'],
 ['Virtual MAC / VIP','l2','A shared gateway address answered by a redundant pair.','HSRP, VRRP and firewall clusters answer ARP for the gateway IP with a virtual MAC (VRRP uses 00:00:5e:00:01:xx, HSRP version 1 uses 00:00:0c:07:ac:xx), so hosts keep working when the active unit changes. Seeing one tells you a cluster or gateway pair sits behind that port.'],
+['Azure fabric MAC','l2','12:34:56:78:9a:bc: the MAC Azure answers ARP with for every IP.','Azure virtual networks have no real Layer 2. The platform answers every ARP request with this one MAC, so on a cloud firewall all neighbours look identical, the MAC vendor tells you nothing and LLDP stays empty. The routing table, Azure route tables (UDRs) and NSGs are where the answers are.'],
 ['VLAN','l2','A separate Layer 2 network carved out of one switch.','Each VLAN is its own broadcast domain, usually one subnet. A firewall sub-interface such as port1.20 or ethernet1/1.20 normally means VLAN 20 is tagged on that port.'],
 ['Trunk / 802.1Q tag','l2','A link that carries many VLANs, each marked with a tag.','The 802.1Q tag holds the VLAN number. Switch uplinks and firewall sub-interfaces use trunks so one cable can carry several networks.'],
 ['Native VLAN','l2','The one VLAN sent untagged on a trunk.','Both ends must agree. A mismatch quietly joins two VLANs together; CDP and LLDP report it, and the map flags it on the port.'],
