@@ -1389,8 +1389,8 @@ function cleanHolder(h){if(!h)return'';let s=String(h).trim();const i=s.indexOf(
 const ownerName=w=>(w.asn&&KNOWN_AS[+w.asn])||cleanHolder(w.holder||w.org||w.netname);
 /* cache: in memory + this browser, 7 days */
 const WH=new Map(),WHS=new Map();
-try{const c=JSON.parse(localStorage.getItem('wai-whois')||'{}');const now=Date.now();for(const[k,v]of Object.entries(c))if(v&&now-v.t<7*864e5)WH.set(k,v)}catch(e){}
-const whSave=()=>{try{const o={};for(const[k,v]of WH)if(!v.err)o[k]=v;localStorage.setItem('wai-whois',JSON.stringify(o))}catch(e){}};
+try{const c=JSON.parse(sessionStorage.getItem('wai-whois')||'{}');const now=Date.now();for(const[k,v]of Object.entries(c))if(v&&now-v.t<7*864e5)WH.set(k,v)}catch(e){}
+const whSave=()=>{try{const o={};for(const[k,v]of WH)if(!v.err)o[k]=v;sessionStorage.setItem('wai-whois',JSON.stringify(o))}catch(e){}};
 async function getJSON(url,ms){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms||9000);try{const r=await fetch(url,{signal:ac.signal,headers:{Accept:'application/json, application/rdap+json'}});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
 async function lookupIP(ip){
   const o={ip,asn:'',holder:'',prefix:'',netname:'',org:'',country:'',city:'',lat:null,lon:null,src:[],err:'',t:Date.now()};
@@ -1414,7 +1414,7 @@ async function runLookups(ips){
   if(whBusy)return;whBusy=true;WHMSG='';const todo=ips.filter(ip=>!WH.has(ip)||WH.get(ip).err);todo.forEach(ip=>WHS.set(ip,'busy'));schedule();
   let i=0;const worker=async()=>{while(i<todo.length){const ip=todo[i++];try{WH.set(ip,await lookupIP(ip))}catch(e){WH.set(ip,{ip,err:String(e&&e.message||e),src:[]})}WHS.delete(ip);schedule()}};
   await Promise.all([worker(),worker(),worker(),worker()]);whBusy=false;whSave();schedule();
-  const bad=todo.filter(ip=>WH.get(ip)&&WH.get(ip).err).length;if(bad===todo.length&&todo.length)toastW('Lookups failed: no service answered. Open the offline file in a normal browser with internet access (the Claude viewer blocks outside requests), then press the button again.');else if(bad)toastW(`${bad} of ${todo.length} lookups failed: press the button again to retry them.`);
+  const bad=todo.filter(ip=>WH.get(ip)&&WH.get(ip).err).length;if(bad===todo.length&&todo.length)toastW('Lookups failed: no service answered. Open the offline file in a normal browser with internet access (some embedded previews block outside requests), then press the button again.');else if(bad)toastW(`${bad} of ${todo.length} lookups failed: press the button again to retry them.`);
 }
 function schedule(){clearTimeout(whTimer);whTimer=setTimeout(()=>{const y=window.scrollY;runPath();window.scrollTo(0,y)},120)}
 let WHMSG='';function toastW(t){WHMSG=t;schedule()}
@@ -1447,7 +1447,7 @@ function ownershipHTML(){
   let h=`<div class="card" style="margin-top:14px" id="own-card"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2>IP ownership (WHOIS / RDAP)</h2>
     <div class="row" style="margin:0">${pub.length?`<button class="pri" id="wh-go" ${busy||!need.length?'disabled':''}>${busy?`Looking up… (${busy} left)`:need.length?`Look up ${need.length} public IP${need.length>1?'s':''}`:'All looked up'}</button>`:''}${WH.size?'<button id="wh-clear">Clear cache</button>':''}</div></div>
     <label class="chk" style="margin:8px 0 0;font-size:14px"><input type="checkbox" id="wh-auto" ${WHAUTO?'checked':''}> Look up public IPs automatically when I paste output (remembered in this browser)</label>
-    <p class="note" style="margin:6px 0 10px">Private and special ranges are classified here, with nothing sent. <b>Look up</b> sends only the public IPs to RIPEstat and the regional internet registries (RDAP), with ipwho.is as a fallback. Works from the offline file in a normal browser; the Claude viewer blocks it. Results are cached in this browser for 7 days. </p>${WHMSG?`<p style="margin:0 0 10px;color:var(--amber);font-weight:600" role="status">${esc(WHMSG)}</p>`:''}
+    <p class="note" style="margin:6px 0 10px">Private and special ranges are classified here, with nothing sent. <b>Look up</b> sends only the public IPs to RIPEstat and the regional internet registries (RDAP), with ipwho.is as a fallback. Works from the offline file in a normal browser; some embedded previews block it. Results are kept only until the browser is closed. </p>${WHMSG?`<p style="margin:0 0 10px;color:var(--amber);font-weight:600" role="status">${esc(WHMSG)}</p>`:''}
     <div class="scroll"><table class="stack"><thead><tr><th>IP</th><th>Seen at</th><th>Owner / type</th><th>AS</th><th>Prefix / netname</th><th>Location</th></tr></thead><tbody>`;
   for(const r of rows){const sp=special(r.ip),w=WH.get(r.ip),st=WHS.get(r.ip);
     let owner,as='',pre='',loc='';
@@ -2193,7 +2193,7 @@ $('pclear').addEventListener('click',()=>{$('pin').value='';runPath()});
 $('pres').addEventListener('click',e=>{
   if(e.target.id==='wh-auto'){WHAUTO=e.target.checked;try{localStorage.setItem('wai-wh-auto',WHAUTO?'1':'0')}catch(x){}if(WHAUTO)whAutoKick();return}
   if(e.target.id==='wh-go'){runLookups(ownershipRows().map(r=>r.ip).filter(ip=>!special(ip)));return}
-  if(e.target.id==='wh-clear'){WH.clear();WHS.clear();WHMSG='';try{localStorage.removeItem('wai-whois')}catch(x){}runPath();return}
+  if(e.target.id==='wh-clear'){WH.clear();WHS.clear();WHMSG='';try{sessionStorage.removeItem('wai-whois')}catch(x){}runPath();return}
   const n=e.target.closest('.nx button');if(n){copy(n.dataset.c,n);return}
   const b=e.target.closest('.cpy');if(!b)return;const k=b.dataset.txt;
   if(k==='esc'){copy($('escnote').textContent,b);return}
@@ -2229,7 +2229,7 @@ $('upd').addEventListener('click',async()=>{
       msg(`Updated: ${map.size.toLocaleString()} prefixes from ${name} (${(DB.size-before).toLocaleString()} new).${saved?' Saved in this browser for next time.':' Could not save it; it lasts until you close the page.'}`);done=true;break}
     catch(e){}
   }
-  if(!done)msg('Download failed: you are offline, or this viewer blocks outside downloads (the Claude page does). Open the offline file in a normal browser and press Update, or download a vendor file yourself and load it here.');
+  if(!done)msg('Download failed: you are offline, or this viewer blocks outside downloads. Open the offline file in a normal browser and press Update, or download a vendor file yourself and load it here.');
   b.disabled=false;b.textContent='Update vendor list'});
 const dbInfo=()=>$('dbinfo').textContent=DB.size?`Vendor database: ${DB.size.toLocaleString()} MAC prefixes · ${dbSrc}${dbDate?' · updated '+dbDate:''}`:'Vendor database missing: only built-in patterns work.';
 
@@ -2317,16 +2317,16 @@ function exportMap(k){if(!S||!S.A.list.length){xtoast('Draw a map first');return
 $('fig').querySelector('.xtools').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(b){e.stopPropagation();exportMap(b.dataset.x)}});
 
 /* ===== saved session ===== */
-const SKEY='wai-session-v1',SF=['win','pin','vin','tgt','vtun','vpeer'];let ASKT=[],saveT=null,restored=null;
+const SKEY='wai-session-v1',SF=['win','pin','vin','tgt','vtun','vpeer'];try{localStorage.removeItem(SKEY);localStorage.removeItem('wai-whois')}catch(e){}let ASKT=[],saveT=null,restored=null;
 function saveNow(){try{const d={ts:Date.now(),hash:location.hash,f:Object.fromEntries(SF.map(k=>[k,$(k).value])),ask:$('ask').innerHTML?[...$('ask').querySelectorAll('input[data-q]')].map(c=>c.checked?1:0):ASKT,pos:[...TPOS.entries()]};
-  if(!SF.some(k=>d.f[k].trim())&&!d.ask.some(Boolean)){localStorage.removeItem(SKEY);return}localStorage.setItem(SKEY,JSON.stringify(d))}catch(e){}}
+  if(!SF.some(k=>d.f[k].trim())&&!d.ask.some(Boolean)){sessionStorage.removeItem(SKEY);return}sessionStorage.setItem(SKEY,JSON.stringify(d))}catch(e){}}
 const saveSoon=()=>{clearTimeout(saveT);saveT=setTimeout(saveNow,700)};
 document.addEventListener('input',e=>{if(SF.includes(e.target.id))saveSoon()});document.addEventListener('change',e=>{if(e.target.matches('#ask input[data-q]'))saveSoon()});
 addEventListener('hashchange',saveSoon);addEventListener('pagehide',saveNow);
 const draw0=draw;draw=function(){draw0();saveSoon()};
 const renderAsk0=renderAsk;renderAsk=function(){renderAsk0();$('ask').querySelectorAll('input[data-q]').forEach((c,i)=>{if(ASKT[i])c.checked=true})};
-function clearSession(){try{localStorage.removeItem(SKEY)}catch(e){}for(const k of SF)$(k).value='';ASKT=[];$('ask').querySelectorAll('input[data-q]').forEach(c=>c.checked=false);TPOS.clear();const b=$('resume');if(b)b.remove();if(cv){run();runPath();runVpn()}xtoast('Saved session cleared')}
-try{const d=JSON.parse(localStorage.getItem(SKEY)||'null');if(d&&!SF.some(k=>$(k).value.trim())){for(const k of SF)if(d.f&&d.f[k]!=null)$(k).value=d.f[k];ASKT=d.ask||[];for(const[k,v]of d.pos||[])TPOS.set(k,v);restored=d}}catch(e){}
+function clearSession(){try{sessionStorage.removeItem(SKEY)}catch(e){}for(const k of SF)$(k).value='';ASKT=[];$('ask').querySelectorAll('input[data-q]').forEach(c=>c.checked=false);TPOS.clear();const b=$('resume');if(b)b.remove();if(cv){run();runPath();runVpn()}xtoast('Saved session cleared')}
+try{const d=JSON.parse(sessionStorage.getItem(SKEY)||'null');if(d&&!SF.some(k=>$(k).value.trim())){for(const k of SF)if(d.f&&d.f[k]!=null)$(k).value=d.f[k];ASKT=d.ask||[];for(const[k,v]of d.pos||[])TPOS.set(k,v);restored=d}}catch(e){}
 function resumeBanner(){const d=restored;if(!d)return;const ago=Math.round((Date.now()-d.ts)/60000),when=ago<1?'just now':ago<60?`${ago} min ago`:ago<1440?`${Math.round(ago/60)} h ago`:new Date(d.ts).toLocaleDateString();
   const what=[d.f.win&&'Where am I',(d.f.pin)&&'ping/traceroute',d.f.vin&&'IPsec',d.ask&&d.ask.some(Boolean)&&'checklist'].filter(Boolean).join(', ');const v=VENDORS[(d.hash||'').slice(1).split('-')[0]];
   $('home').insertAdjacentHTML('afterbegin',`<div class="resume" id="resume">${xi('bolt',18)}<div><b>Pick up where you left off</b><span>${esc(v?v.name+' · ':'')}${esc(what||'your last session')} · saved ${when} in this browser only</span></div><span class="gsp"></span>${v?`<button class="pri" id="resgo">Resume</button>`:''}<button id="resclr">Discard</button></div>`);
@@ -2492,14 +2492,14 @@ const GLOSS=[
 ['Lifetime / rekey','vpn','How long keys are used before they are renegotiated.','Mismatched lifetimes do not always stop a tunnel coming up, but can cause short drops at rekey time. Keep them the same on both ends.'],
 ['Redact','tool','Masks public IPs, MACs and hostnames on screen and in notes.','Turn it on from the header before you share your screen or send notes to a customer. Private addresses stay visible so the picture still makes sense.'],
 ['Ticket notes','tool','Builds an editable note for ServiceNow or email from everything on the page.','Includes the checklist, interfaces, neighbours, findings, path and VPN verdicts and next steps. Copy it, download it as text, or open it in your mail app.'],
-['Saved session','tool','Your pasted output and map layout are kept in this browser.','A refresh does not lose your work. Nothing is uploaded; use Discard on the Home page, or Clear saved session in search, to wipe it.'],
+['Saved session','tool','Your pasted output and map layout are kept in this browser.','A refresh does not lose your work; closing the browser deletes it. Nothing is uploaded; use Discard on the Home page, or Clear saved session in search, to wipe it.'],
 ['Vendor database','tool','The built-in IEEE list used to name devices from their MAC.','Works offline. "Update vendor list" downloads the latest public file (about 4 MB) and keeps it in this browser; your MAC addresses are never sent anywhere.'],
 ['Trace (route lookup)','tool','Shows which route and interface an IP or subnet would use on this box.','On the Where am I page, after you draw the map. Uses longest prefix match on the routing table you pasted.'],
 ['Search','tool','Jump to any vendor, interface, finding or command.','Press ⌘K, Ctrl K or / from anywhere. Typing an IP or MAC offers to find it on the map or trace it.']];
 const QS=[['where','Map the network',['Choose <b>Map the network</b> on Home, then the device you are logged into.','Tap <b>Copy all commands</b> and run them. They are read-only show and get commands.','Paste all the output in one go, prompts included, or drop .txt and .log files.','Press <b>Draw the map</b>. Drag devices, tap a port or link for detail, and work through <b>Check these first</b>.','Use <b>Trace</b> to see which route and interface any IP or subnet uses.'],'where'],
  ['path','Check a path',['Choose <b>Check a path</b>, then the device.','Type the target IP; the commands update to match.','Run 100 pings and a traceroute, then paste both.','Read the verdict: real loss or rate limiting, where latency jumps, and whose network it is in.','Run the trace twice if it looks odd; one trace is a snapshot.'],'path'],
  ['vpn','Fix a VPN',['Choose <b>Fix a VPN</b>, then the device.','Enter the tunnel name and peer IP; the debug commands update.','Capture one full negotiation attempt and paste it with the tunnel status.','Read the failed stage and likely cause, and compare both sides\' proposals.','Copy the drafted note for the far-end engineer.'],'vpn']];
-const QX=[['Search','<b>⌘K</b>, <b>Ctrl K</b> or <b>/</b> finds anything and copies commands.'],['Redact','masks public IPs, MACs and hostnames before you share your screen.'],['Ticket notes','turns the page into a note for ServiceNow or email.'],['Map export','saves the map as PNG or SVG (opens in Visio and draw.io).'],['Saved session','keeps your work in this browser across refreshes.'],['Offline','download index.html and open it anywhere; pasted output never leaves your device.']];
+const QX=[['Search','<b>⌘K</b>, <b>Ctrl K</b> or <b>/</b> finds anything and copies commands.'],['Redact','masks public IPs, MACs and hostnames before you share your screen.'],['Ticket notes','turns the page into a note for ServiceNow or email.'],['Map export','saves the map as PNG or SVG (opens in Visio and draw.io).'],['Saved session','keeps your work in this browser until it is closed.'],['Offline','download index.html and open it anywhere; pasted output never leaves your device.']];
 document.body.insertAdjacentHTML('beforeend',`<div class="xsheet" id="lghelp" role="dialog" aria-modal="true" aria-label="Help and glossary"><div class="xbox"><div class="xhead"><h2>Help</h2><div class="lg-seg" role="tablist" aria-label="Help sections"><button role="tab" data-p="start">Quick start</button><button role="tab" data-p="glossary">Glossary</button></div><span class="gsp"></span><button class="xclose" data-close aria-label="Close">✕</button></div><div class="lg-body" id="lghb"></div></div></div>`);
 let HP='start',GCAT=[],GQ='';
 function helpStart(){return`<div class="lg-qs">${QS.map(([k,t,steps,g])=>`<div class="lg-qc"><h3>${lgi(k,16)}${t}</h3><ol>${steps.map(s=>`<li>${s}</li>`).join('')}</ol><div class="row"><button data-hg="${g}">Start: ${t}</button></div></div>`).join('')}<div class="lg-qc"><h3>${lgi('spark',16)}Handy extras</h3><ul>${QX.map(([a,b])=>`<li><b>${a}</b>: ${b}</li>`).join('')}</ul><div class="row"><button data-hp="glossary">${lgi('book',14)} Open the glossary</button></div></div></div>`}
