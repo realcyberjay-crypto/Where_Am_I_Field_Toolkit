@@ -586,7 +586,9 @@ textarea,label.f input,.bar input{background-color:light-dark(rgba(255,255,255,.
           <label class="f">Direction of the first host <select id="cdir"><option value="both">Either direction</option><option value="src">Source only</option><option value="dst">Destination only</option></select></label>
           <label class="f">Port <input id="cport" placeholder="e.g. 443" spellcheck="false" inputmode="numeric"></label>
           <label class="f">Network (optional) <input id="cnet" placeholder="e.g. 10.20.0.0/24" spellcheck="false"></label>
+          <label class="f">VLAN ID (optional) <input id="cvlan" placeholder="e.g. 100" spellcheck="false" inputmode="numeric"></label>
           <label class="f">Packets to capture <input id="ccount" value="200" inputmode="numeric"></label>
+          <div class="note" style="align-self:end;margin-bottom:10px">Not sure of the interface name? Run the first command, paste its output on the right and click one.</div>
         </div>
         <div class="row" style="gap:14px;flex-wrap:wrap">
           <label class="note"><input type="checkbox" id="cnossh" checked> Exclude SSH (port 22), so your own session is not captured</label>
@@ -2211,7 +2213,7 @@ function route(){
   $('vname').textContent=VENDORS[v].name;$('vsub').textContent=VENDORS[v].sub;
   document.title=VENDORS[v].name+' — Where Am I';
   for(const k of ['where','path','vpn','cap']){$('tab-'+k).setAttribute('aria-selected',tab===k);$('t-'+k).hidden=tab!==k}
-  cmdList(VENDORS[v].wc,'wcmds');cmdList(pcmds(),'pcmds');cmdList(vcmds(),'vcmds');$('cif').placeholder={fortinet:'any',paloalto:'(set by filter)',cisco:'GigabitEthernet1',asa:'inside',ftd:'inside',f5:'0.0',checkpoint:'any'}[v]||'any';cmdList(capCmds(),'ccmds');
+  cmdList(VENDORS[v].wc,'wcmds');cmdList(pcmds(),'pcmds');cmdList(vcmds(),'vcmds');$('cif').placeholder={fortinet:'any',paloalto:'e.g. ethernet1/1.100 (optional)',cisco:'GigabitEthernet1',asa:'inside',ftd:'inside',f5:'0.0',checkpoint:'any'}[v]||'any';cmdList(capCmds(),'ccmds');
   if(changed){sel=null;selHost=null;run();runPath();runVpn();runCap()}
   if(tab==='where')draw();else drawPing();
   window.scrollTo(0,0);
@@ -2316,7 +2318,7 @@ filters=[host 10.20.0.15 and port 3389]
 0 packets dropped by kernel`;
 /* ---- capture filter builder ---- */
 const CPN={tcp:6,udp:17,icmp:1};
-function capOpts(){const v=id=>($(id).value||'').trim();return{ifn:v('cif'),h1:v('chost'),h2:v('chost2'),net:v('cnet'),port:v('cport'),proto:$('cproto').value,dir:$('cdir').value,syn:$('csyn').checked,nossh:$('cnossh').checked,mac:$('cmac').checked,n:+v('ccount')||200}}
+function capOpts(){const v=id=>($(id).value||'').trim();return{ifn:v('cif'),h1:v('chost'),h2:v('chost2'),net:v('cnet'),vlan:(v('cvlan').match(/^\d{1,4}$/)||[''])[0],port:v('cport'),proto:$('cproto').value,dir:$('cdir').value,syn:$('csyn').checked,nossh:$('cnossh').checked,mac:$('cmac').checked,n:+v('ccount')||200}}
 function bpf(o){const p=[];
   if(o.proto!=='any')p.push(o.proto);
   if(o.h1){const d=o.dir==='src'?'src ':o.dir==='dst'?'dst ':'';p.push(o.h2?`${d}host ${o.h1} and ${o.dir==='src'?'dst ':o.dir==='dst'?'src ':''}host ${o.h2}`:`${d}host ${o.h1}`)}
@@ -2326,13 +2328,31 @@ function bpf(o){const p=[];
   if(o.syn&&(o.proto==='any'||o.proto==='tcp'))p.push('tcp[tcpflags] & (tcp-syn|tcp-rst) != 0');
   if(o.nossh&&o.port!=='22')p.push('not port 22');
   return p.join(' and ')}
-function capCmds(){const o=capOpts(),f=bpf(o),q=f?` '${f}'`:'',e=o.mac?'e':'',n=o.n,H=o.h1||'<ip>',H2=o.h2;
+function capCmds(){const L=capCmds0(),o=capOpts(),V=o.vlan,I=o.ifn;
+  const LS={fortinet:['get system interface physical\nshow system interface | grep -f vlanid','List the ports, then the VLAN interfaces with their VLAN ID. Use the name as Interface.'],
+    paloalto:['show interface all','Ports and sub-interfaces (ethernet1/1.100 and so on) with their tag.'],
+    cisco:['show ip interface brief','Interface names and status. VLANs show as Vlan100 (SVI) or GigabitEthernet1.100 (sub-interface).'],
+    asa:['show nameif','Interface names (nameif) to use in capture commands.'],ftd:['show nameif','Interface names (nameif) to use in capture commands.'],
+    f5:['tcpdump -D\ntmsh list net vlan one-line','Interfaces tcpdump can use, and the VLAN names. 0.0 means all VLANs.'],
+    checkpoint:['tcpdump -D','Interfaces tcpdump can capture on, VLAN sub-interfaces such as eth1.100 included. Paste the list here and click one.'],
+    host:['tcpdump -D','Linux / macOS: interfaces tcpdump can capture on. Paste the list here and click one. (Windows: tshark -D or Wireshark.)']};
+  const out=[LS[cv]||LS.host];
+  if(V){const VR={fortinet:[`show system interface | grep -f "vlanid ${V}"`,`Finds the VLAN ${V} interface. Use its name as Interface: the sniffer then sees only that VLAN, untagged.`],
+    paloalto:['show interface all',`Find the sub-interface with tag ${V} and put it in Interface: it is added to the filter as ingress-interface.`],
+    cisco:[`show ip interface brief | include Vlan${V} |\\.${V} `,`Capture on the SVI (Vlan${V}) or the sub-interface (for example GigabitEthernet1.${V}): put it in Interface.`],
+    asa:['show running-config interface | include ^interface|vlan|nameif',`Find the sub-interface with "vlan ${V}" and use its nameif as Interface.`],
+    f5:[`tmsh list net vlan one-line | grep -w "tag ${V}"`,`The VLAN with tag ${V}: use its name as Interface (tcpdump -i <vlan-name>). A "vlan ${V}" filter is not reliable on BIG-IP.`]};
+    VR.ftd=VR.asa;
+    if(VR[cv])out.push(VR[cv]);
+    else if(!I||I==='any')out.push([`tcpdump -D | grep "\\.${V}"`,`VLAN ${V}: pick the sub-interface (for example eth1.${V}, frames arrive untagged there), or put the physical port in Interface and the filter will match tag ${V}.`])}
+  return out.concat(L)}
+function capCmds0(){const o=capOpts(),tv=o.vlan&&!['fortinet','paloalto','cisco','asa','ftd','f5'].includes(cv)&&o.ifn&&o.ifn!=='any'&&!o.ifn.includes('.'),f0=bpf(o),f=tv?`vlan ${o.vlan}${f0?' and ('+f0+')':''}`:f0,q=f?` '${f}'`:'',e=o.mac?'e':'',n=o.n,H=o.h1||'<ip>',H2=o.h2;
   const P=o.proto==='any'||o.proto==='arp'?'':` protocol ${CPN[o.proto]}`;
   switch(cv){
   case 'fortinet':return[
     [`diagnose sniffer packet ${o.ifn||'any'} '${f||'none'}' 4 ${n} l`,'Verbosity 4 adds the interface and in/out direction; l prints local time. Ctrl+C to stop early.'],
     [`diagnose debug flow filter addr ${H}\ndiagnose debug flow show function-name enable\ndiagnose debug flow trace start 20\ndiagnose debug enable`,'If the sniffer shows packets coming in but not going out: this shows why (policy, route, NAT). Stop with: diagnose debug disable']];
-  case 'paloalto':{const m=o.h1?`source ${o.h1}${H2?' destination '+H2:''}${o.port?' destination-port '+o.port:''}${P}`:o.port?`destination-port ${o.port}${P}`:P.trim();
+  case 'paloalto':{const ii=o.ifn&&/^(ethernet|ae|tunnel|vlan)/i.test(o.ifn)?` ingress-interface ${o.ifn}`:'',m=(o.h1?`source ${o.h1}${H2?' destination '+H2:''}${o.port?' destination-port '+o.port:''}${P}`:o.port?`destination-port ${o.port}${P}`:P.trim())+ii;
     const r=o.h1&&H2?`source ${H2} destination ${o.h1}${o.port?' source-port '+o.port:''}${P}`:'';
     return[
     [`debug dataplane packet-diag clear all\ndebug dataplane packet-diag set filter match ${m||'<source x.x.x.x>'}${r?'\ndebug dataplane packet-diag set filter match '+r:''}\ndebug dataplane packet-diag set filter on\ndebug dataplane packet-diag set capture stage receive file rx.pcap\ndebug dataplane packet-diag set capture stage transmit file tx.pcap\ndebug dataplane packet-diag set capture stage drop file drop.pcap\ndebug dataplane packet-diag set capture on`,'Data-plane capture at receive, transmit and drop stages. Add "set filter pre-parse-match yes" if NAT is involved and nothing matches.'],
@@ -2569,6 +2589,7 @@ function analyseCap(C){if(C.kind==='fwmon'){C.raw=C.pk;C.pk=fwGroup(C);if(!C.ifn
   const ok=flows.filter(f=>f.sev===0);if(ok.length)F.push(['green',`${ok.length} conversation${ok.length>1?'s':''} working both ways`,ok.slice(0,4).map(f=>`${ep(f.cli,f.cp)} → ${ep(f.srv,f.sp)}: ${S[f.state]}`).join(' · '),[],'High']);
   /* verdict */
   for(const f of flows)if(f.nat){const n=f.nat;F.push(['blue',`${ep(f.cli,f.cp)} → ${ep(f.srv,f.sp)} is translated by the gateway`,`Before NAT: ${ep(n.src,n.sp)} → ${ep(n.dst,n.dp)} · after NAT: ${ep(n.post.src,n.post.sp)} → ${ep(n.post.dst,n.post.dp)}.`,[],'High'])}
+  {const VC={};for(const P of pk)if(P.vlan!=null)VC[P.vlan]=(VC[P.vlan]||0)+1;const ks=Object.keys(VC);if(ks.length)F.push(['blue',`VLAN tag${ks.length>1?'s':''} seen: ${ks.map(k=>k+' ('+VC[k]+' packets)').join(', ')}`,ks.length>1?'Traffic for more than one VLAN crosses this capture point (a trunk). Add a VLAN ID in the builder to focus on one.':'Frames on this interface carry an 802.1Q tag.',[],'High'])}
   const worst=flows.find(f=>f.sev===3)||null,arpBad=[...ARP.values()].find(x=>x.req&&!x.rep);
   let v,lvl,loc=null;
   if(worst){const tgt=ep(worst.srv,worst.sp),cl=worst.cli;
@@ -2613,13 +2634,20 @@ function capHTML(A){const C=A.C;
   h+=`<div class="card" style="margin-top:14px"><h2>Run next on this ${esc(VENDORS[cv].name)} box</h2><div class="nx" style="margin-top:8px">${nx.map(([x,d])=>`<div class="cmd"><code>${esc(x).replace(/\n/g,'<br>')}<small>${esc(d)}</small></code><button data-c="${esc(x)}">Copy</button></div>`).join('')}</div></div>`;
   return h}
 let CAPA=null;
+function parseIfList(t){const out=[];for(const l of t.split(/\r?\n/)){const m=l.match(/^\s*(\d+)\.([A-Za-z0-9][\w.:\/@-]*)(?:\s+\(([^)]*)\))?\s*(?:\[([^\]]*)\])?\s*$/);if(m&&!/^\d+\.\d+\.\d+$/.test(m[2]))out.push({n:+m[1],name:m[2],desc:m[3]||'',st:m[4]||''})}return out.length>=2?out:null}
+function ifListHTML(L){const V=capOpts().vlan;
+  return `<div class="card pop" style="margin-top:18px"><div class="sh"><span class="num">i</span><h2>Interfaces on this device</h2></div><p class="note" style="margin:0 0 10px">Click one to use it as the capture interface. Up and running ones are listed first.</p><div class="row" style="gap:8px">`+
+  [...L].sort((a,b)=>(/Running/i.test(b.st)-/Running/i.test(a.st))||a.n-b.n).map(x=>{const vm=x.name.match(/\.(\d{1,4})$/),up=/Running/i.test(x.st),hit=V&&vm&&vm[1]===V;
+    return `<button class="ifpick${hit?' pri':''}" data-if="${esc(x.name)}" title="${esc([x.desc,x.st].filter(Boolean).join(' · '))}" style="${up||hit?'':'opacity:.6'}">${esc(x.name)}${vm?` <span class="badge">VLAN ${vm[1]}</span>`:''}${x.name==='any'||x.name==='0.0'?' <span class="badge">all</span>':''}${!up&&x.st?' <span class="badge">down</span>':''}</button>`}).join('')+`</div></div>`}
 function runCap(){const t=$('cin').value,C=parseCap(t);CAPA=analyseCap(C);
+  if(!CAPA){const IL=parseIfList(t);if(IL){$('cres').innerHTML=ifListHTML(IL);$('cstatus').textContent=`${IL.length} interfaces`;return}}
   $('cres').innerHTML=CAPA?capHTML(CAPA):(t.trim()?'<div class="verdict warn"><p>Nothing recognised yet. Paste tcpdump, Palo Alto view-pcap, FortiGate sniffer, Check Point fw monitor, ASA / FTD show capture, or IOS-XE / Wireshark one-line output.</p></div>':'');
   $('cstatus').textContent=CAPA?`${C.pk.length} packets · ${CAPA.flows.length} conversations`:''}
 cmdList(capCmds(),'ccmds');
 $('t-cap').addEventListener('input',e=>{if(e.target.closest('#cbuild'))cmdList(capCmds(),'ccmds')});
 $('t-cap').addEventListener('change',e=>{if(e.target.closest('#cbuild'))cmdList(capCmds(),'ccmds')});
 $('ccmds').addEventListener('click',e=>{const b=e.target.closest('button');if(b)copy(capCmds()[b.dataset.i][0],b)});
+$('cres').addEventListener('click',e=>{const b=e.target.closest('.ifpick');if(!b)return;$('cif').value=b.dataset.if;$('cif').dispatchEvent(new Event('input',{bubbles:true}));cmdList(capCmds(),'ccmds');$('cbuild').scrollIntoView({behavior:'smooth',block:'start'});xtoast('Interface set to '+b.dataset.if)});
 let ct;$('cin').addEventListener('input',()=>{clearTimeout(ct);ct=setTimeout(runCap,450)});
 $('cgo').addEventListener('click',()=>{runCap();$('cres').scrollIntoView({behavior:'smooth'})});
 $('csample-t').addEventListener('click',()=>{$('cin').value=SAMPLE_CAP;runCap()});
@@ -2729,7 +2757,7 @@ function exportMap(k){if(!S||!S.A.list.length){xtoast('Draw a map first');return
 $('fig').querySelector('.xtools').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(b){e.stopPropagation();exportMap(b.dataset.x)}});
 
 /* ===== saved session ===== */
-const SKEY='wai-session-v1',SF=['win','pin','vin','tgt','vtun','vpeer','cin','chost','chost2','cport','cnet','cif'];try{localStorage.removeItem(SKEY);localStorage.removeItem('wai-whois')}catch(e){}let ASKT=[],saveT=null,restored=null;
+const SKEY='wai-session-v1',SF=['win','pin','vin','tgt','vtun','vpeer','cin','chost','chost2','cport','cnet','cif','cvlan'];try{localStorage.removeItem(SKEY);localStorage.removeItem('wai-whois')}catch(e){}let ASKT=[],saveT=null,restored=null;
 function saveNow(){try{const d={ts:Date.now(),hash:location.hash,f:Object.fromEntries(SF.map(k=>[k,$(k).value])),ask:$('ask').innerHTML?[...$('ask').querySelectorAll('input[data-q]')].map(c=>c.checked?1:0):ASKT,pos:[...TPOS.entries()]};
   if(!SF.some(k=>d.f[k].trim())&&!d.ask.some(Boolean)){sessionStorage.removeItem(SKEY);return}sessionStorage.setItem(SKEY,JSON.stringify(d))}catch(e){}}
 const saveSoon=()=>{clearTimeout(saveT);saveT=setTimeout(saveNow,700)};
