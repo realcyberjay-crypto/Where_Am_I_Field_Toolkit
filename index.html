@@ -398,7 +398,7 @@ textarea,label.f input,.bar input{background-color:light-dark(rgba(255,255,255,.
 .lg-trail button{margin-left:auto;min-height:34px;font-size:13px;display:inline-flex;align-items:center;gap:6px}
 @media(max-width:600px){.lg-trail .ar{display:none}.lg-trail button{margin-left:0}}
 .lg-q{font:650 20px/1.25 var(--disp);letter-spacing:-.015em;margin:0 0 12px}
-.lg-goals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.lg-goals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media(max-width:1100px){.lg-goals{grid-template-columns:repeat(2,minmax(0,1fr))}}#cbuild label.f select{display:block;width:100%;margin-top:6px}
 @media(max-width:760px){.lg-goals{grid-template-columns:minmax(0,1fr)}}
 .lg-goal{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:44px minmax(0,1fr);gap:2px 12px;align-items:start;padding:14px;border-radius:20px;background:var(--gl3);box-shadow:var(--edge);transition:background .25s,box-shadow .25s,transform .25s var(--ease)}
 .lg-goal svg{grid-row:span 2;width:44px;height:44px;padding:10px;border-radius:14px;background:light-dark(rgba(0,0,0,.05),rgba(255,255,255,.08));stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--accent);transition:background .25s,color .25s}
@@ -475,6 +475,7 @@ textarea,label.f input,.bar input{background-color:light-dark(rgba(255,255,255,.
     <button class="ttab" role="tab" data-t="where" id="tab-where">Where am I</button>
     <button class="ttab" role="tab" data-t="path" id="tab-path">Ping &amp; traceroute</button>
     <button class="ttab" role="tab" data-t="vpn" id="tab-vpn">IPsec / VPN</button>
+    <button class="ttab" role="tab" data-t="cap" id="tab-cap">Packet capture</button>
   </div>
 
   <!-- WHERE AM I -->
@@ -570,6 +571,44 @@ textarea,label.f input,.bar input{background-color:light-dark(rgba(255,255,255,.
       </div>
     </div>
     <div id="vres"></div>
+  </section>
+
+  <!-- PACKET CAPTURE -->
+  <section id="t-cap" hidden>
+    <div class="steps">
+      <div class="card" id="cbuild">
+        <div class="sh"><span class="num">1</span><h2>Build the capture command</h2></div>
+        <div class="two">
+          <label class="f">Interface <input id="cif" placeholder="any" spellcheck="false"></label>
+          <label class="f">Protocol <select id="cproto"><option value="any">Any</option><option value="tcp">TCP</option><option value="udp">UDP</option><option value="icmp">ICMP</option><option value="arp">ARP</option></select></label>
+          <label class="f">Host <input id="chost" placeholder="e.g. 10.20.0.15" spellcheck="false" inputmode="decimal"></label>
+          <label class="f">Second host (optional) <input id="chost2" placeholder="e.g. 203.0.113.25" spellcheck="false" inputmode="decimal"></label>
+          <label class="f">Direction of the first host <select id="cdir"><option value="both">Either direction</option><option value="src">Source only</option><option value="dst">Destination only</option></select></label>
+          <label class="f">Port <input id="cport" placeholder="e.g. 443" spellcheck="false" inputmode="numeric"></label>
+          <label class="f">Network (optional) <input id="cnet" placeholder="e.g. 10.20.0.0/24" spellcheck="false"></label>
+          <label class="f">Packets to capture <input id="ccount" value="200" inputmode="numeric"></label>
+        </div>
+        <div class="row" style="gap:14px;flex-wrap:wrap">
+          <label class="note"><input type="checkbox" id="cnossh" checked> Exclude SSH (port 22), so your own session is not captured</label>
+          <label class="note"><input type="checkbox" id="cmac" checked> Show MAC addresses (-e)</label>
+          <label class="note"><input type="checkbox" id="csyn"> TCP SYN and RST only (connection attempts)</label>
+        </div>
+        <div id="ccmds"></div>
+        <p class="tip">Capture on the interface towards the problem, and reproduce it while the capture runs. Untick "Exclude SSH" if you are troubleshooting SSH.</p>
+      </div>
+      <div class="card">
+        <div class="sh"><span class="num">2</span><h2>Paste the capture output</h2></div>
+        <div class="drop" data-for="cin"><textarea id="cin" spellcheck="false" aria-label="Packet capture output" placeholder="Paste tcpdump output (any -n, -e, -v), Palo Alto view-pcap output or FortiGate 'diagnose sniffer packet' output. The command line itself helps, include it."></textarea></div>
+        <div class="row">
+          <button class="pri" id="cgo">Analyse</button>
+          <button id="csample-t">Sample: tcpdump</button>
+          <button id="csample-f">Sample: FortiGate sniffer</button>
+          <button id="cclear">Clear</button>
+          <span class="note" id="cstatus"></span>
+        </div>
+      </div>
+    </div>
+    <div id="cres"></div>
   </section>
 </div>
 </div></div>
@@ -2100,7 +2139,7 @@ const VIC={fortinet:'FG',paloalto:'PA',cisco:'CS',f5:'F5',checkpoint:'CP',host:'
 function renderHome(){
   $('vgrid').innerHTML=`<button class="vbox askbox" data-ask="1" style="--c:var(--blue)" aria-expanded="${!$('ask').hidden}"><span class="vic"><svg viewBox="0 0 24 24"><path d="M9 11l2.5 2.5L16 9"/><rect x="4" y="4" width="16" height="16" rx="4"/></svg></span><h3>Before you start</h3><span class="sub">Questions to ask on the call, then a bottom-up check from physical cabling to the application.</span><span class="caps"><span class="cap ok">Changes</span><span class="cap ok">OSI checklist</span><span class="cap ok">Copy as notes</span></span><span class="go">${$('ask').hidden?'Open checklist ↓':'Hide checklist ↑'}</span></button>`+Object.entries(VENDORS).map(([k,v])=>`<button class="vbox" data-v="${k}" style="--c:var(--${v.c})">
     <span class="vic">${esc(VIC[k]||v.name.slice(0,2).toUpperCase())}</span><h3>${esc(v.name)}</h3><span class="sub">${esc(v.sub)}</span>
-    <span class="caps"><span class="cap ${v.where==='ok'?'ok':'part'}">Where am I${v.where==='ok'?'':' · ARP + routes'}</span><span class="cap ok">Ping &amp; traceroute</span><span class="cap ${['fortinet','paloalto'].includes(k)?'ok':'part'}">IPsec${['fortinet','paloalto'].includes(k)?'':' · common errors'}</span></span>
+    <span class="caps"><span class="cap ${v.where==='ok'?'ok':'part'}">Where am I${v.where==='ok'?'':' · ARP + routes'}</span><span class="cap ok">Ping &amp; traceroute</span><span class="cap ${['fortinet','paloalto'].includes(k)?'ok':'part'}">IPsec${['fortinet','paloalto'].includes(k)?'':' · common errors'}</span><span class="cap ${k==='cisco'?'part':'ok'}">Packet capture${k==='cisco'?' · commands':''}</span></span>
     <span class="go">Open ›</span></button>`).join('');
 }
 const ASK=[
@@ -2148,13 +2187,13 @@ function askText(){let n=0;const L=['Troubleshooting checklist · '+new Date().t
 function route(){
   const h=location.hash.slice(1),[v,t]=h.split('-');
   if(!VENDORS[v]){cv=null;$('home').hidden=false;$('vendor').hidden=true;document.title='Where Am I — Field Toolkit';return}
-  const changed=cv!==v;cv=v;tab=t==='path'?'path':t==='vpn'?'vpn':'where';
+  const changed=cv!==v;cv=v;tab=t==='path'?'path':t==='vpn'?'vpn':t==='cap'?'cap':'where';
   $('home').hidden=true;$('vendor').hidden=false;
   $('vname').textContent=VENDORS[v].name;$('vsub').textContent=VENDORS[v].sub;
   document.title=VENDORS[v].name+' — Where Am I';
-  for(const k of ['where','path','vpn']){$('tab-'+k).setAttribute('aria-selected',tab===k);$('t-'+k).hidden=tab!==k}
-  cmdList(VENDORS[v].wc,'wcmds');cmdList(pcmds(),'pcmds');cmdList(vcmds(),'vcmds');
-  if(changed){sel=null;selHost=null;run();runPath();runVpn()}
+  for(const k of ['where','path','vpn','cap']){$('tab-'+k).setAttribute('aria-selected',tab===k);$('t-'+k).hidden=tab!==k}
+  cmdList(VENDORS[v].wc,'wcmds');cmdList(pcmds(),'pcmds');cmdList(vcmds(),'vcmds');$('cif').placeholder={fortinet:'any',paloalto:'(set by filter)',cisco:'GigabitEthernet1',f5:'0.0',checkpoint:'any'}[v]||'any';cmdList(capCmds(),'ccmds');
+  if(changed){sel=null;selHost=null;run();runPath();runVpn();runCap()}
   if(tab==='where')draw();else drawPing();
   window.scrollTo(0,0);
 }
@@ -2205,7 +2244,7 @@ $('pres').addEventListener('click',e=>{
   const A=k==='trace'?TA:PAs[+b.dataset.i];if(!A)return;
   const L=A.loc&&A.loc.kind!=='ok'?`\nWhere: ${A.loc.where}\nWhose network: ${A.loc.whose}\nWhat: ${A.loc.what} (${A.loc.conf} confidence)`:'';
   copy(plain(A.v)+L+'\n'+A.F.map(f=>'- '+f[1]).join('\n'),b)});
-document.querySelectorAll('.drop').forEach(dz=>{const ta=$(dz.dataset.for),fn=dz.dataset.for==='win'?run:dz.dataset.for==='vin'?runVpn:runPath;
+document.querySelectorAll('.drop').forEach(dz=>{const ta=$(dz.dataset.for),fn=dz.dataset.for==='win'?run:dz.dataset.for==='vin'?runVpn:dz.dataset.for==='cin'?runCap:runPath;
   ['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));
   ['dragleave','drop'].forEach(t=>dz.addEventListener(t,()=>dz.classList.remove('over')));
   dz.addEventListener('drop',async e=>{e.preventDefault();const fs=[...(e.dataTransfer?.files||[])];if(!fs.length)return;let t='';for(const f of fs)t+=await f.text()+'\n';ta.value=(ta.value?ta.value+'\n':'')+t;fn()})});
@@ -2221,6 +2260,290 @@ $('vres').addEventListener('click',e=>{const n=e.target.closest('.nx button');if
   if(b.dataset.txt==='vnote'){copy($('vnote').textContent,b);return}
   copy(plain(VA.v)+(VA.cause?`\nRoot cause: ${CAUSE[VA.cause].t} (stage: ${STAGES[CAUSE[VA.cause].st]})\nFix on: ${CAUSE[VA.cause].side}`:'')+'\n'+VA.F.map(f=>'- '+f[1]).join('\n'),b)});
 $('rlf').addEventListener('submit',e=>{e.preventDefault();$('rlres').innerHTML=routeLookup($('rlq').value)});
+/* ===================== PACKET CAPTURE ===================== */
+const SAMPLE_CAP=`[Expert@GW-LAB:0]# tcpdump -nne -i eth1 host 198.51.100.10
+tcpdump: verbose output suppressed, use -v or -vv for full protocol decode
+listening on eth1, link-type EN10MB (Ethernet), capture size 262144 bytes
+09:14:02.100120 00:1c:7f:aa:10:01 > 00:00:0c:9f:f0:0a, ethertype IPv4 (0x0800), length 74: 198.51.100.10.51544 > 203.0.113.25.22: Flags [S], seq 2810011001, win 29200, options [mss 1460,sackOK,TS val 1 ecr 0,nop,wscale 7], length 0
+09:14:03.131402 00:1c:7f:aa:10:01 > 00:00:0c:9f:f0:0a, ethertype IPv4 (0x0800), length 74: 198.51.100.10.51544 > 203.0.113.25.22: Flags [S], seq 2810011001, win 29200, options [mss 1460,sackOK,TS val 2 ecr 0,nop,wscale 7], length 0
+09:14:05.179110 00:1c:7f:aa:10:01 > 00:00:0c:9f:f0:0a, ethertype IPv4 (0x0800), length 74: 198.51.100.10.51544 > 203.0.113.25.22: Flags [S], seq 2810011001, win 29200, options [mss 1460,sackOK,TS val 3 ecr 0,nop,wscale 7], length 0
+09:14:09.211340 00:1c:7f:aa:10:01 > 00:00:0c:9f:f0:0a, ethertype IPv4 (0x0800), length 74: 198.51.100.10.51544 > 203.0.113.25.22: Flags [S], seq 2810011001, win 29200, options [mss 1460,sackOK,TS val 4 ecr 0,nop,wscale 7], length 0
+09:14:10.002001 00:1c:7f:aa:10:01 > 00:00:0c:9f:f0:0a, ethertype IPv4 (0x0800), length 74: 198.51.100.10.40112 > 192.0.2.80.443: Flags [S], seq 1000, win 64240, options [mss 1460,sackOK,TS val 9 ecr 0,nop,wscale 7], length 0
+09:14:10.021430 00:00:0c:9f:f0:0a > 00:1c:7f:aa:10:01, ethertype IPv4 (0x0800), length 74: 192.0.2.80.443 > 198.51.100.10.40112: Flags [S.], seq 5000, ack 1001, win 65160, options [mss 1380,sackOK,TS val 7 ecr 9,nop,wscale 7], length 0
+09:14:10.021501 00:1c:7f:aa:10:01 > 00:00:0c:9f:f0:0a, ethertype IPv4 (0x0800), length 66: 198.51.100.10.40112 > 192.0.2.80.443: Flags [.], ack 1, win 502, length 0
+09:14:10.022110 00:1c:7f:aa:10:01 > 00:00:0c:9f:f0:0a, ethertype IPv4 (0x0800), length 583: 198.51.100.10.40112 > 192.0.2.80.443: Flags [P.], seq 1:518, ack 1, win 502, length 517
+09:14:10.043210 00:00:0c:9f:f0:0a > 00:1c:7f:aa:10:01, ethertype IPv4 (0x0800), length 66: 192.0.2.80.443 > 198.51.100.10.40112: Flags [.], ack 518, win 501, length 0
+09:14:10.044010 00:00:0c:9f:f0:0a > 00:1c:7f:aa:10:01, ethertype IPv4 (0x0800), length 60: 192.0.2.80.443 > 198.51.100.10.40112: Flags [R.], seq 1, ack 518, win 0, length 0
+09:14:11.500100 00:1c:7f:aa:10:01 > 00:00:0c:9f:f0:0a, ethertype IPv4 (0x0800), length 85: 198.51.100.10.53011 > 192.0.2.53.53: 4411+ A? app.example.com. (33)
+09:14:11.512200 00:00:0c:9f:f0:0a > 00:1c:7f:aa:10:01, ethertype IPv4 (0x0800), length 135: 192.0.2.53.53 > 198.51.100.10.53011: 4411 NXDomain 0/1/0 (83)
+09:14:12.000300 00:1c:7f:aa:10:01 > 00:00:0c:9f:f0:0a, ethertype IPv4 (0x0800), length 74: 198.51.100.10.44210 > 192.0.2.90.8443: Flags [S], seq 777, win 29200, options [mss 1460], length 0
+09:14:12.011800 00:00:0c:9f:f0:0a > 00:1c:7f:aa:10:01, ethertype IPv4 (0x0800), length 60: 192.0.2.90.8443 > 198.51.100.10.44210: Flags [R.], seq 0, ack 778, win 0, length 0
+09:14:13.100000 00:1c:7f:aa:10:01 > ff:ff:ff:ff:ff:ff, ethertype ARP (0x0806), length 42: Request who-has 198.51.100.77 tell 198.51.100.10, length 28
+09:14:14.100000 00:1c:7f:aa:10:01 > ff:ff:ff:ff:ff:ff, ethertype ARP (0x0806), length 42: Request who-has 198.51.100.77 tell 198.51.100.10, length 28
+09:14:15.100000 00:1c:7f:aa:10:01 > ff:ff:ff:ff:ff:ff, ethertype ARP (0x0806), length 42: Request who-has 198.51.100.77 tell 198.51.100.10, length 28
+^C
+17 packets captured
+17 packets received by filter
+0 packets dropped by kernel`;
+const SAMPLE_CAP_FGT=`FGT-LAB # diagnose sniffer packet any 'host 10.20.0.15 and port 3389' 4 50 l
+interfaces=[any]
+filters=[host 10.20.0.15 and port 3389]
+2026-12-24 10:02:11.120233 port3 in 10.10.5.40.52110 -> 10.20.0.15.3389: syn 3001
+2026-12-24 10:02:12.121003 port3 in 10.10.5.40.52110 -> 10.20.0.15.3389: syn 3001
+2026-12-24 10:02:14.121882 port3 in 10.10.5.40.52110 -> 10.20.0.15.3389: syn 3001
+2026-12-24 10:02:18.122901 port3 in 10.10.5.40.52110 -> 10.20.0.15.3389: syn 3001
+^C
+4 packets received by filter
+0 packets dropped by kernel`;
+/* ---- capture filter builder ---- */
+const CPN={tcp:6,udp:17,icmp:1};
+function capOpts(){const v=id=>($(id).value||'').trim();return{ifn:v('cif'),h1:v('chost'),h2:v('chost2'),net:v('cnet'),port:v('cport'),proto:$('cproto').value,dir:$('cdir').value,syn:$('csyn').checked,nossh:$('cnossh').checked,mac:$('cmac').checked,n:+v('ccount')||200}}
+function bpf(o){const p=[];
+  if(o.proto!=='any')p.push(o.proto);
+  if(o.h1){const d=o.dir==='src'?'src ':o.dir==='dst'?'dst ':'';p.push(o.h2?`${d}host ${o.h1} and ${o.dir==='src'?'dst ':o.dir==='dst'?'src ':''}host ${o.h2}`:`${d}host ${o.h1}`)}
+  else if(o.h2)p.push(`host ${o.h2}`);
+  if(o.net)p.push(`net ${o.net}`);
+  if(o.port&&o.proto!=='icmp'&&o.proto!=='arp')p.push(`port ${o.port}`);
+  if(o.syn&&(o.proto==='any'||o.proto==='tcp'))p.push('tcp[tcpflags] & (tcp-syn|tcp-rst) != 0');
+  if(o.nossh&&o.port!=='22')p.push('not port 22');
+  return p.join(' and ')}
+function capCmds(){const o=capOpts(),f=bpf(o),q=f?` '${f}'`:'',e=o.mac?'e':'',n=o.n,H=o.h1||'<ip>',H2=o.h2;
+  const P=o.proto==='any'||o.proto==='arp'?'':` protocol ${CPN[o.proto]}`;
+  switch(cv){
+  case 'fortinet':return[
+    [`diagnose sniffer packet ${o.ifn||'any'} '${f||'none'}' 4 ${n} l`,'Verbosity 4 adds the interface and in/out direction; l prints local time. Ctrl+C to stop early.'],
+    [`diagnose debug flow filter addr ${H}\ndiagnose debug flow show function-name enable\ndiagnose debug flow trace start 20\ndiagnose debug enable`,'If the sniffer shows packets coming in but not going out: this shows why (policy, route, NAT). Stop with: diagnose debug disable']];
+  case 'paloalto':{const m=o.h1?`source ${o.h1}${H2?' destination '+H2:''}${o.port?' destination-port '+o.port:''}${P}`:o.port?`destination-port ${o.port}${P}`:P.trim();
+    const r=o.h1&&H2?`source ${H2} destination ${o.h1}${o.port?' source-port '+o.port:''}${P}`:'';
+    return[
+    [`debug dataplane packet-diag clear all\ndebug dataplane packet-diag set filter match ${m||'<source x.x.x.x>'}${r?'\ndebug dataplane packet-diag set filter match '+r:''}\ndebug dataplane packet-diag set filter on\ndebug dataplane packet-diag set capture stage receive file rx.pcap\ndebug dataplane packet-diag set capture stage transmit file tx.pcap\ndebug dataplane packet-diag set capture stage drop file drop.pcap\ndebug dataplane packet-diag set capture on`,'Data-plane capture at receive, transmit and drop stages. Add "set filter pre-parse-match yes" if NAT is involved and nothing matches.'],
+    ['debug dataplane packet-diag set capture off\nview-pcap no-dns-lookup yes no-port-lookup yes filter-pcap rx.pcap\nview-pcap no-dns-lookup yes no-port-lookup yes filter-pcap drop.pcap','Stop, then print each stage. Paste the output here: it is tcpdump format. Packets in drop.pcap were dropped by the firewall.'],
+    [`tcpdump filter "${f||'host '+H}"\nview-pcap no-dns-lookup yes no-port-lookup yes mgmt-pcap mgmt.pcap`,'Management port only (MGT). Ctrl+C stops tcpdump, then view the file.']]}
+  case 'cisco':{const pr=o.proto==='any'||o.proto==='arp'?'ip':o.proto,A=o.h1?`host ${o.h1}`:'any',B=H2?`host ${H2}`:o.net?o.net.replace(/\/(\d+)$/,(x,l)=>' '+wild(+l)):'any',eq=o.port&&(pr==='tcp'||pr==='udp')?` eq ${o.port}`:'';
+    return[
+    [`configure terminal\nip access-list extended CAP-FILTER\n permit ${pr} ${A} ${B}${eq}\n permit ${pr} ${B}${eq} ${A}\nend`,'Filter for both directions (IOS-XE Embedded Packet Capture)'],
+    [`monitor capture CAP access-list CAP-FILTER\nmonitor capture CAP interface ${o.ifn||'GigabitEthernet1'} both\nmonitor capture CAP start`,'Start the capture. Reproduce the problem.'],
+    ['monitor capture CAP stop\nshow monitor capture CAP buffer brief\nmonitor capture CAP export bootflash:cap.pcap','Stop and view. Reading "buffer brief" here comes next; for now open the exported pcap in Wireshark or run tcpdump -nne -r on it.']]}
+  case 'f5':return[
+    [`tcpdump -nn${e} -s0 -i ${o.ifn||'0.0'} -c ${n}${q}`,'Advanced shell. 0.0 = all VLANs. Use -i 0.0:nnn for TMM and flow detail (those extra lines are ignored here).'],
+    [`tcpdump -nn -s0 -i ${o.ifn||'0.0'}:nnn -w /var/tmp/cap.pcap${q}`,'Save to a file for Wireshark (the F5 dissector reads :nnn).']];
+  case 'checkpoint':{const fp=o.port||'0',pn=o.proto==='any'||o.proto==='arp'?'0':CPN[o.proto];
+    const F=o.h1?`fw monitor -F "${o.h1},0,${H2||'0'},${fp},${pn}" -F "${H2||'0'},${fp},${o.h1},0,${pn}"`:`fw monitor -F "0,0,0,${fp},${pn}" -F "0,${fp},0,0,${pn}"`;
+    return[
+    [`tcpdump -nn${e} -i ${o.ifn||'any'} -c ${n}${q}`,'Expert mode. On VSX run vsenv <VS-ID> first. Paste the output here.'],
+    [F,'Inspection points i / I / o / O show where a packet stops inside the gateway (R80.20+; -F works with SecureXL on). Reading fw monitor output here comes next.'],
+    [`fw ctl zdebug + drop | grep ${H}`,'Drop reasons from the kernel. Run only for a short time on busy gateways.']]}
+  default:return[
+    [`sudo tcpdump -nn${e} -i ${o.ifn||'any'} -c ${n}${q}`,'Linux / macOS. -nn: no name or port lookups; -e: MAC addresses.'],
+    [`sudo tcpdump -nn -i ${o.ifn||'any'} -w /tmp/cap.pcap${q}\ntcpdump -nn${e} -r /tmp/cap.pcap`,'Save to a file, then print it here (also works on a pcap from Wireshark or a firewall).']]}}
+const wild=l=>{const m=l?(0xffffffff<<(32-l))>>>0:0,w=(~m)>>>0;return [24,16,8,0].map(s=>(w>>>s)&255).join('.')};
+/* ---- parser ---- */
+const TSRX=/^(?:(\d{4}-\d\d-\d\d)[ T])?(\d{1,2}:\d\d:\d\d(?:\.\d+)?)\s+(.*)$/;
+const PNAME={ssh:22,http:80,https:443,domain:53,ntp:123,snmp:161,bgp:179,ldap:389,ldaps:636,smtp:25,rdp:3389,'ms-wbt-server':3389,isakmp:500,'ipsec-nat-t':4500,syslog:514,telnet:23,ftp:21,bootps:67,bootpc:68};
+function splitEp(s){let m;s=s.replace(/:$/,'');
+  if(m=s.match(/^(\d+\.\d+\.\d+\.\d+)\.(\d+|[a-z][\w-]*)$/i))return{ip:m[1],port:/^\d+$/.test(m[2])?+m[2]:(PNAME[m[2].toLowerCase()]||m[2])};
+  if(m=s.match(/^(\d+\.\d+\.\d+\.\d+)$/))return{ip:m[1],port:null};
+  if(m=s.match(/^([0-9a-f:]+:[0-9a-f:]*)\.(\d+)$/i))return{ip:m[1],port:+m[2]};
+  if(/^[0-9a-f:]+$/i.test(s)&&s.includes(':'))return{ip:s,port:null};return null}
+function tdArgs(a){const tk=a.match(/'[^']*'|"[^"]*"|\S+/g)||[],V=new Set(['-i','-c','-s','-w','-r','-C','-W','-G','-y','-B','-E','-F','-j','-T','-Q','-z','-Z','-M','-V']);let ifn='',rest=[];
+  for(let i=0;i<tk.length;i++){const t=tk[i];if(t==='-i'){ifn=tk[++i]||'';continue}if(/^-i\S/.test(t)&&t.length>2&&!/^-[a-zA-Z]*i$/.test(t)){ifn=t.slice(2);continue}if(/^-[a-zA-Z]*i$/.test(t)&&t.length>2){ifn=tk[++i]||'';continue}if(V.has(t)){i++;continue}if(/^-/.test(t))continue;rest.push(t.replace(/^['"]|['"]$/g,''))}
+  return{ifn,filter:rest.join(' ')}}
+const tsec=t=>{const m=t.match(/(\d+):(\d+):(\d+(?:\.\d+)?)/);return m?(+m[1])*3600+(+m[2])*60+(+m[3]):+t};
+function parseCap(text){
+  const C={pk:[],cmd:'',ifn:'',filter:'',kind:'',host:'',summary:{}},raw=text.split(/\r?\n/),L=[];
+  for(const r of raw){
+    if(/^\s+0x[0-9a-f]{4}:/i.test(r))continue;
+    if(/^\s+(in|out) slot\d|^\s+(peerid|pid|lis)=/i.test(r))continue;
+    if(/^\s+\S/.test(r)&&L.length){L[L.length-1]+=' '+r.trim();continue}
+    L.push(r)}
+  let last=-1,day=0;
+  for(const l0 of L){let l=l0,m;
+    const hh=hostOf(l);if(hh&&!C.host)C.host=hh;
+    if(/tcpdump:/.test(l))continue;
+    if(m=l.match(/\btcpdump\s+(.*)$/)){const a=tdArgs(m[1]);if(a.ifn)C.ifn=a.ifn;C.filter=a.filter;C.cmd='tcpdump '+m[1];C.kind=C.kind||'tcpdump';continue}
+    if(/^(reading from file|interfaces=|filters=|Running|\s*$)/.test(l))continue;
+    if(m=l.match(/diagnose sniffer packet\s+(\S+)\s+(?:'([^']*)'|"([^"]*)"|(\S+))/)){C.ifn=m[1];C.filter=m[2]??m[3]??m[4];C.cmd=m[0];C.kind='fgt';continue}
+    if(m=l.match(/^listening on (\S+),/)){C.ifn=C.ifn||m[1];continue}
+    if(m=l.match(/^(\d+) packets? (captured|received by filter|dropped by kernel)/)){C.summary[m[2]]=+m[1];continue}
+    l=l.replace(/^.*?[#>$]\s*(?=\d{1,2}:\d\d:\d\d\.)/,'');
+    /* FortiGate sniffer verbosity 4 */
+    if(m=l.match(/^(?:(\d{4}-\d\d-\d\d) )?(\d{1,2}:\d\d:\d\d\.\d+|\d+\.\d+) (\S+) (in|out) (\S+) -> (\S+): (.*)$/)){
+      const a=splitEp(m[5]),b=splitEp(m[6]);if(!a||!b)continue;const pl=m[7];C.kind='fgt';
+      const P={ts:(m[1]?m[1]+' ':'')+m[2],t:tsec(m[2]),ifn:m[3],dir:m[4],src:a.ip,sp:a.port,dst:b.ip,dp:b.port,line:l0.trim(),len:0};
+      let f;if(f=pl.match(/^(syn|fin|rst|psh|ack)\b/)){P.proto='tcp';const fl=(pl.match(/\b(syn|fin|rst|psh|ack|urg)\b/g)||[]);P.flags=(fl.includes('syn')?'S':'')+(fl.includes('fin')?'F':'')+(fl.includes('rst')?'R':'')+(fl.includes('psh')?'P':'')+(fl.includes('ack')?'.':'');const s=pl.match(/(?:syn|fin|rst|psh) (\d+)/);if(s)P.seq=+s[1];const k=pl.match(/ack (\d+)/);if(k)P.ack=+k[1]}
+      else if(f=pl.match(/^udp (\d+)/)){P.proto='udp';P.len=+f[1]}
+      else if(/^icmp/.test(pl))icmpOf(P,pl.replace(/^icmp:\s*/,''));
+      else P.proto='ip';
+      C.pk.push(P);continue}
+    if(m=l.match(/^(?:\d{4}-\d\d-\d\d )?\d{1,2}:\d\d:\d\d\.\d+ (\S+) (in|out) arp (who-has|reply) (\S+) (?:tell|is-at) (\S+)/)){C.pk.push({ts:'',t:0,ifn:m[1],dir:m[2],proto:'arp',arp:{op:m[3]==='who-has'?'req':'rep',who:m[4],x:m[5]},line:l0.trim()});continue}
+    /* tcpdump */
+    if(!(m=l.match(TSRX)))continue;
+    const P={ts:(m[1]?m[1]+' ':'')+m[2],t:tsec(m[2]),line:l0.trim(),len:0};let r=m[3];
+    if(P.t<last-3600)day+=86400;last=P.t;P.t+=day;
+    if(m=r.match(/^(\S+)\s+(In|Out|M|P|B)\s+(?=IP|IP6|ARP|ethertype|[0-9a-f]{2}:)/)){P.ifn=m[1];P.dir=m[2]==='Out'?'out':'in';r=r.slice(m[0].length)}
+    if(m=r.match(/^(In|Out|M|P|B)\s+(?=[0-9a-f]{2}:|IP|ARP)/)){P.dir=m[1]==='Out'?'out':'in';r=r.slice(m[0].length)}
+    if(m=r.match(/^([0-9a-f]{2}(?::[0-9a-f]{2}){5}) ethertype ([^,]+?)(?: \(0x[0-9a-f]+\))?, length (\d+): (.*)$/i)){P.smac=m[1].toLowerCase();r=m[4]}
+    if(m=r.match(/^([0-9a-f]{2}(?::[0-9a-f]{2}){5}) > ([0-9a-f]{2}(?::[0-9a-f]{2}){5}), ethertype ([^,]+?)(?: \(0x[0-9a-f]+\))?, length (\d+): (.*)$/i)){P.smac=m[1].toLowerCase();P.dmac=m[2].toLowerCase();P.flen=+m[4];r=m[5];
+      let v;while(v=r.match(/^vlan (\d+), p \d+, ethertype ([^,]+?)(?: \(0x[0-9a-f]+\))?, (.*)$/i)){P.vlan=+v[1];r=v[3]}}
+    if(m=r.match(/^(?:ARP, )?(Request who-has|Reply) (\S+)(?: \(([0-9a-f:]{17})\))? (?:tell|is-at) (\S+?),/i)){P.proto='arp';P.arp={op:/Request/i.test(m[1])?'req':'rep',who:m[2],x:m[4].toLowerCase()};C.pk.push(P);continue}
+    r=r.replace(/^IP6? /,'');
+    if(m=r.match(/^\((tos (?:[^()]|\([^)]*\))*)\)\s*/)){const t=m[1].match(/ttl (\d+)/);if(t)P.ttl=+t[1];r=r.slice(m[0].length)}
+    if(!(m=r.match(/^(\S+) > (\S+?):\s*(.*)$/)))continue;
+    const a=splitEp(m[1]),b=splitEp(m[2]);if(!a||!b)continue;
+    Object.assign(P,{src:a.ip,sp:a.port,dst:b.ip,dp:b.port});const pl=m[3];let f;
+    if(f=pl.match(/Flags \[([^\]]*)\]/)){P.proto='tcp';P.flags=f[1];let s;
+      if(s=pl.match(/seq (\d+)(?::(\d+))?/)){P.seq=+s[1];if(s[2])P.seqEnd=+s[2]}
+      if(s=pl.match(/ack (\d+)/))P.ack=+s[1];if(s=pl.match(/win (\d+)/))P.win=+s[1];if(s=pl.match(/mss (\d+)/))P.mss=+s[1];
+      if(s=pl.match(/length (\d+)\s*(?:$|[:(])/))P.len=+s[1]}
+    else if(/^ICMP6?\b/.test(pl)||/^ICMP6, /.test(pl))icmpOf(P,pl.replace(/^ICMP6?,?\s*/,''));
+    else{P.proto=a.port!=null?'udp':'ip';let s;
+      if((P.sp===53||P.dp===53)&&(s=pl.match(/^(\d+)([+*%-]*)\s/))){const q=pl.match(/\s([A-Z]+)\? (\S+)/),rc=pl.match(/\b(NXDomain|ServFail|Refused|FormErr|NotImp)\b/);P.dns={id:+s[1],q:q?q[2].replace(/\.$/,''):'',qt:q?q[1]:'',resp:!q,rc:rc?rc[1]:''};const an=pl.match(/ (\d+)\/(\d+)\/(\d+)/);if(an)P.dns.an=+an[1]}
+      if(s=pl.match(/(?:UDP, )?length:? (\d+)/))P.len=+s[1]}
+    C.pk.push(P)}
+  return C}
+function icmpOf(P,s){P.proto='icmp';let m;const I={raw:s};
+  if(m=s.match(/echo request(?:, id (\d+), seq (\d+))?/i)){I.type='req';I.id=m[1];I.seq=m[2]}
+  else if(m=s.match(/echo reply(?:, id (\d+), seq (\d+))?/i)){I.type='rep';I.id=m[1];I.seq=m[2]}
+  else if(m=s.match(/(\S+) (tcp|udp) port (\d+) unreachable/i)){I.type='unr';I.code='port';I.odst=m[1];I.oproto=m[2].toLowerCase();I.oport=+m[3]}
+  else if(m=s.match(/(?:host|net) (\S+) unreachable(?: - (admin prohibited(?: filter)?|for TOS))?/i)){I.type='unr';I.code=/admin/i.test(m[2]||'')?'admin':/net/i.test(s)?'net':'host';I.odst=m[1]}
+  else if(m=s.match(/(\S+) unreachable - need to frag \(mtu (\d+)\)/i)){I.type='unr';I.code='frag';I.odst=m[1];I.mtu=+m[2]}
+  else if(m=s.match(/(\S+) unreachable - admin prohibited/i)){I.type='unr';I.code='admin';I.odst=m[1]}
+  else if(m=s.match(/(\S+) protocol (\d+) unreachable/i)){I.type='unr';I.code='proto';I.odst=m[1]}
+  else if(/time exceeded/i.test(s)){I.type='ttl'}
+  else if(/redirect/i.test(s))I.type='redir';
+  else I.type='other';P.icmp=I}
+/* ---- analysis ---- */
+const WELL=new Set([20,21,22,23,25,53,67,68,80,88,110,123,135,137,138,139,143,161,162,179,389,443,445,465,500,514,587,636,853,993,995,1433,1521,1812,1813,3306,3389,4500,5060,5061,5432,5900,8080,8443]);
+const fkey=P=>{const a=`${P.src}:${P.sp}`,b=`${P.dst}:${P.dp}`;return P.proto+'|'+(a<b?a+'|'+b:b+'|'+a)};
+const ep=(ip,p)=>p!=null?(ip.includes(':')?`[${ip}]:${p}`:`${ip}:${p}`):ip;
+function analyseCap(C){const pk=C.pk;if(!pk.length)return null;
+  const FL=new Map(),ARP=new Map(),ICMPE=[],ECHO=new Map(),DNS=new Map(),MAC=new Map();
+  for(const P of pk){
+    if(P.smac){const x=MAC.get(P.smac)||{mac:P.smac,ips:new Set(),n:0,as:'src'};x.n++;if(P.src)x.ips.add(P.src);MAC.set(P.smac,x)}
+    if(P.dmac&&!/^ff:ff:ff:ff:ff:ff$|^01:00:5e|^33:33/.test(P.dmac)){const x=MAC.get(P.dmac)||{mac:P.dmac,ips:new Set(),n:0};x.n++;x.dstOf=x.dstOf||new Set();if(P.dst)x.dstOf.add(P.dst);MAC.set(P.dmac,x)}
+    if(P.proto==='arp'){const k=P.arp.who;const x=ARP.get(k)||{ip:k,req:0,rep:0,macs:new Set(),asker:new Set(),first:P};if(P.arp.op==='req'){x.req++;x.asker.add(P.arp.x)}else{x.rep++;x.macs.add(P.arp.x)}ARP.set(k,x);continue}
+    if(P.proto==='icmp'){const I=P.icmp;if(I.type==='req'||I.type==='rep'){const k=I.type==='req'?P.src+'>'+P.dst:P.dst+'>'+P.src;const x=ECHO.get(k)||{src:I.type==='req'?P.src:P.dst,dst:I.type==='req'?P.dst:P.src,req:0,rep:0};x[I.type]++;ECHO.set(k,x)}else ICMPE.push(P);continue}
+    if(P.dns){const k=P.dns.resp?P.dst+':'+P.dp+'|'+P.dns.id:P.src+':'+P.sp+'|'+P.dns.id;const x=DNS.get(k)||{q:'',qt:'',srv:P.dns.resp?P.src:P.dst,n:0,resp:null,rc:''};if(!P.dns.resp){x.n++;x.q=x.q||P.dns.q;x.qt=x.qt||P.dns.qt}else{x.resp=P;x.rc=P.dns.rc;x.an=P.dns.an}DNS.set(k,x)}
+    if(P.proto!=='tcp'&&P.proto!=='udp')continue;
+    const k=fkey(P);let f=FL.get(k);
+    if(!f){let cli=P.src,cp=P.sp,srv=P.dst,sp=P.dp;
+      if(P.proto==='tcp'&&P.flags==='S.'){cli=P.dst;cp=P.dp;srv=P.src;sp=P.sp}
+      else if(!(P.proto==='tcp'&&/^S$|^S[EW]*$/.test(P.flags||''))){const sw=(WELL.has(P.sp)&&!WELL.has(P.dp))||(P.sp<P.dp&&P.sp<1024&&P.dp>=1024);if(sw){cli=P.dst;cp=P.dp;srv=P.src;sp=P.sp}}
+      f={k,proto:P.proto,cli,cp,srv,sp,a:0,b:0,ab:0,bb:0,syn:0,synack:0,ack3:false,rstA:0,rstB:0,finA:0,finB:0,dataA:0,dataB:0,retr:0,zw:0,first:P.t,last:P.t,ts:P.ts,synT:[],seen:new Map(),ifs:new Set(),dirsA:new Set(),dirsB:new Set(),pk:[],mssA:0,mssB:0,ttlB:0};FL.set(k,f)}
+    const A=P.src===f.cli&&P.sp===f.cp;f.last=P.t;f.pk.push(P);if(P.ifn)f.ifs.add(P.ifn+(P.dir?' '+P.dir:''));
+    if(A){if(P.dmac&&!f.dmacA)f.dmacA=P.dmac;f.a++;f.ab+=P.len||0;if(P.dir)f.dirsA.add((P.ifn||'')+'|'+P.dir)}else{f.b++;f.bb+=P.len||0;if(P.dir)f.dirsB.add((P.ifn||'')+'|'+P.dir);if(P.ttl)f.ttlB=P.ttl}
+    if(P.proto==='tcp'){const F=P.flags||'';
+      if(/S/.test(F)&&!/\./.test(F)&&A){f.syn++;f.synT.push(P.t);if(P.mss)f.mssA=P.mss}
+      if(/S/.test(F)&&/\./.test(F)&&!A){f.synack++;if(P.mss)f.mssB=P.mss}
+      if(/R/.test(F))A?f.rstA++:f.rstB++;
+      if(/F/.test(F))A?f.finA++:f.finB++;
+      if(A&&f.synack&&/^\.$/.test(F)&&!f.ack3)f.ack3=true;
+      if(P.len>0){A?f.dataA++:f.dataB++;if(P.seq!=null){const sk=(A?'a':'b')+P.seq+':'+(P.seqEnd||'');if(f.seen.has(sk))f.retr++;else f.seen.set(sk,1)}}
+      if(P.win===0&&!/R/.test(F))f.zw++}}
+  /* classify flows */
+  const flows=[...FL.values()];
+  for(const f of flows){const st=[];
+    const icmpHit=ICMPE.find(e=>e.icmp.odst===f.srv&&(!e.icmp.oport||e.icmp.oport===f.sp));
+    const inOnly=f.dirsA.size&&[...f.dirsA].every(d=>d.endsWith('|in'))&&!f.dirsA.has('|out')&&!f.b;
+    if(f.proto==='tcp'){
+      if(f.syn&&!f.synack&&!f.rstB){f.state=icmpHit?'icmp':inOnly&&C.ifn==='any'?'inonly':'nosyn';f.sev=3}
+      else if(f.syn&&f.rstB&&!f.synack){f.state='refused';f.sev=3}
+      else if(f.synack&&!f.syn&&!f.a){f.state='onlyback';f.sev=2}
+      else if(f.synack&&f.syn&&!f.ack3&&!f.dataA){f.state='noack3';f.sev=2}
+      else if(!f.syn&&!f.synack&&(!f.a||!f.b)){f.state='oneway';f.sev=2}
+      else if(f.rstB&&(f.dataA||f.ack3)){f.state='rstB';f.sev=2}
+      else if(f.rstA&&(f.dataA||f.ack3)){f.state='rstA';f.sev=1}
+      else if(f.retr>=3){f.state='retr';f.sev=2}
+      else if(f.zw){f.state='zw';f.sev=1}
+      else if(f.finA||f.finB){f.state='closed';f.sev=0}
+      else if(f.syn&&f.synack&&f.ack3){f.state='est';f.sev=0}
+      else{f.state=f.a&&f.b?'mid':'oneway';f.sev=f.a&&f.b?0:2}}
+    else{f.state=f.a&&f.b?'udp2':icmpHit?'icmp':inOnly&&C.ifn==='any'?'inonly':f.a?'udp1':'onlyback';f.sev=f.state==='udp2'?0:f.state==='icmp'||f.state==='inonly'?3:2}
+    f.icmp=icmpHit}
+  flows.sort((x,y)=>y.sev-x.sev||x.first-y.first);
+  /* findings */
+  const F=[],w0=flows.find(f=>f.sev===3)||flows[0],gw=w0&&w0.dmacA?MAC.get(w0.dmacA):null;
+  const macInfo=mac=>{const v=vendorOf(mac);return v.k==='fhrp'?`${v.v}${v.g!=null?' (group '+v.g+')':''}`:v.v||'unknown vendor'},gwInfo=gw?macInfo(gw.mac):'';
+  const iv=s=>{if(s.length<2)return'';const d=[];for(let i=1;i<s.length;i++)d.push((s[i]-s[i-1]).toFixed(1));return d.join(' s, ')+' s'};
+  const lines=f=>f.pk.slice(0,4).map(p=>p.line.length>190?p.line.slice(0,188)+'…':p.line);
+  const S={nosyn:'TCP SYN with no answer',inonly:'Enters this firewall, never leaves',icmp:'Blocked: ICMP error came back',refused:'Connection refused (RST)',onlyback:'Only the reply direction is seen',noack3:'Handshake not completed',oneway:'One-way traffic',rstB:'Reset by the server side',rstA:'Reset by the client side',retr:'Retransmissions',zw:'Zero window',closed:'Opened and closed normally',est:'Connected',mid:'Two-way (capture started mid-flow)',udp2:'Two-way',udp1:'No reply seen'};
+  for(const f of flows){const tgt=ep(f.srv,f.sp),cl=ep(f.cli,f.cp);
+    if(f.state==='nosyn'){const backoff=f.synT.length>2&&f.synT.slice(1).every((t,i)=>{const d=t-f.synT[i];return d>0.6&&d<70})?' The gaps grow ('+iv(f.synT)+'): that is the client\'s normal retry back-off, so the client side is healthy.':'';
+      F.push(['red',`${cl} → ${tgt}: ${f.syn} SYN${f.syn>1?'s':''}, no SYN-ACK and no RST`,[f.dmacA?`The SYN ${C.ifn?'leaves through '+C.ifn:'is sent'} to next hop MAC ${f.dmacA} (${macInfo(f.dmacA)}), so it gets past this point.${backoff}`:`The SYN is seen ${C.ifn?'on '+C.ifn:'here'}${f.dirsA.has((C.ifn||'')+'|out')||[...f.dirsA].some(d=>d.endsWith('|out'))?' going out':''}, and nothing comes back.${backoff}`,'Silence (no SYN-ACK, no RST) usually means a firewall or ACL on the path drops it, the destination is down or filtered, or the reply goes back another way (asymmetric route or missing NAT).',`Next: check the next firewall/router towards ${f.srv} (its logs or a capture there), the NAT for the source ${f.cli}${/^(10|172\.(1[6-9]|2\d|3[01])|192\.168)\./.test(f.cli)?' (a private address must be translated before the internet)':''}, and that ${f.srv} listens on ${f.sp}.`],lines(f),'High'])}
+    else if(f.state==='inonly')F.push(['red',`${cl} → ${tgt}: arrives on ${[...f.dirsA].map(d=>d.split('|')[0]).join(', ')} but is never sent out`,['The capture sees the packet come in and nothing leave: this firewall is the drop point.','Typical causes: no policy allows it, no route to the destination, a reverse-path (RPF) check, or a NAT / VIP mismatch. (Hardware offload can hide later packets of a session, but not repeated SYNs.)',cv==='fortinet'?'Run the debug flow command below: it prints the exact reason.':'Use the firewall\'s drop / flow debug to see the reason.'],lines(f),'High']);
+    else if(f.state==='icmp'){const I=f.icmp.icmp,src=f.icmp.src,why={admin:'administratively prohibited: a firewall or ACL rejected it',port:'port unreachable: the host is up but nothing listens on that port',host:'host unreachable: the last router cannot reach the host (ARP fails or it is down)',net:'network unreachable: a router has no route',frag:`fragmentation needed: path MTU is ${I.mtu}`,proto:'protocol unreachable'}[I.code]||I.code;
+      F.push(['red',`${cl} → ${tgt}: ${src} answered with ICMP ${why}`,[`The device that sent the ICMP (${src}) is where it stops.`,I.code==='frag'?`Lower the MSS / MTU on the path (MSS ${Math.max(0,I.mtu-40)}) or allow ICMP "fragmentation needed" back to the sender.`:I.code==='admin'?`Check the rules on ${src} for ${f.cli} → ${f.srv}${f.sp?':'+f.sp:''}.`:`Check ${src}: its routing / ARP towards ${f.srv}.`],[f.icmp.line,...lines(f).slice(0,2)],'High'])}
+    else if(f.state==='refused')F.push(['red',`${cl} → ${tgt}: refused (RST in reply to SYN)`,['The far end (or a firewall in front of it) answers with a reset: the path works, but nothing accepts connections on that port.',`Check the service is running and listening on ${f.sp}, or a firewall rule set to "reject" rather than "drop".`],lines(f),'High']);
+    else if(f.state==='onlyback')F.push(['amber',`${tgt} → ${cl}: only replies are seen here`,['The outgoing direction takes another path (asymmetric routing), or the capture filter / interface only sees one side.','Firewalls drop replies they never saw the start of. Capture on the other interface, or check the routing both ways.'],lines(f),'Medium']);
+    else if(f.state==='noack3')F.push(['amber',`${cl} → ${tgt}: SYN-ACK came back but the client never completed the handshake`,['The SYN-ACK reached this point but probably not the client: a firewall between here and the client, or asymmetric return path.','Capture closer to the client to confirm.'],lines(f),'Medium']);
+    else if(f.state==='oneway')F.push(['amber',`${ep(f.cli,f.cp)} → ${tgt}: traffic in one direction only (${f.a||f.b} packets)`,['No reply in this capture. Either it is dropped beyond this point, or the reply returns through another interface.'],lines(f),'Medium']);
+    else if(f.state==='rstB')F.push(['amber',`${cl} → ${tgt}: connected, then reset by ${f.srv}`,['The session worked and was then reset from the server side: often the application closing on an error, an idle timeout, or an IPS / proxy in the path.','Look at what was sent just before the reset (timeline below), and at the server or IPS logs.'],lines(f).slice(-3),'Medium']);
+    else if(f.state==='retr')F.push(['amber',`${cl} ↔ ${tgt}: ${f.retr} retransmitted segments`,['Data is being sent again: packet loss on the path, or large packets dropped (MTU).',`Test with ping and large sizes with DF set, and compare MSS (client ${f.mssA||'?'}, server ${f.mssB||'?'}).`],lines(f).slice(-3),'Medium']);
+    else if(f.state==='zw')F.push(['amber',`${cl} ↔ ${tgt}: zero window`,['A receiver told the sender to stop: the application is not reading fast enough. That is a host / application problem, not the network.'],lines(f).slice(-2),'Medium'])}
+  for(const[ip,x]of ARP){if(x.req&&!x.rep)F.push(['red',`ARP for ${ip}: ${x.req} request${x.req>1?'s':''}, no reply`,[`Nothing on this segment answers for ${ip}: the host is down, on another VLAN, or has a wrong mask / IP.`,'Check the switch port, VLAN and the host\'s own IP settings.'],[x.first.line],'High']);
+    if(x.macs.size>1)F.push(['red',`Duplicate IP: ${ip} answered by ${x.macs.size} MACs`,[`MACs: ${[...x.macs].join(', ')}. Two devices claim the same IP.`],[],'High'])}
+  for(const[,x]of DNS){if(!x.resp&&x.n)F.push(['amber',`DNS ${x.qt} ${x.q}: no answer from ${x.srv}${x.n>1?` (${x.n} tries)`:''}`,['The DNS server did not reply: UDP 53 blocked on the path, or the server is down.'],[],'Medium']);
+    else if(x.rc)F.push([x.rc==='NXDomain'?'amber':'red',`DNS ${x.qt} ${x.q}: ${x.rc} from ${x.srv}`,[x.rc==='NXDomain'?'The name does not exist on that server: a typo, a missing record, or the wrong DNS server / split DNS.':'The DNS server failed to answer properly: check its forwarders and logs.'],[x.resp.line],'High'])}
+  for(const[,x]of ECHO){if(x.req&&!x.rep)F.push(['amber',`Ping ${x.src} → ${x.dst}: ${x.req} requests, no replies`,['ICMP dropped on the path or by the host. ICMP alone is not proof the host is down: test the real port too.'],[],'Medium']);
+    else if(x.req&&x.rep)F.push(['green',`Ping ${x.src} → ${x.dst}: ${x.rep}/${x.req} replies`,'ICMP echo works both ways.',[],'High'])}
+  for(const e of ICMPE)if(!flows.some(f=>f.icmp===e)&&e.icmp.type==='unr')F.push(['amber',`ICMP unreachable (${e.icmp.code}) from ${e.src} about ${e.icmp.odst}`,['See which flow it refers to in the timeline.'],[e.line],'Medium']);
+  const ok=flows.filter(f=>f.sev===0);if(ok.length)F.push(['green',`${ok.length} conversation${ok.length>1?'s':''} working both ways`,ok.slice(0,4).map(f=>`${ep(f.cli,f.cp)} → ${ep(f.srv,f.sp)}: ${S[f.state]}`).join(' · '),[],'High']);
+  /* verdict */
+  const worst=flows.find(f=>f.sev===3)||null,arpBad=[...ARP.values()].find(x=>x.req&&!x.rep);
+  let v,lvl,loc=null;
+  if(worst){const tgt=ep(worst.srv,worst.sp),cl=worst.cli;
+    if(worst.state==='nosyn'){v=`<b>${esc(cl)} → ${esc(tgt)}</b>: SYN sent ${worst.syn} time${worst.syn>1?'s':''}, <b>no answer</b>.${gw?` It leaves ${C.ifn?'<b>'+esc(C.ifn)+'</b> ':''}towards <b>${esc(gwInfo)}</b>; the drop is further along.`:' Nothing comes back to this capture point.'}`;loc={where:`Beyond ${C.host||'this capture point'}, towards ${worst.srv}`,whose:'Next hop / upstream firewall / destination',what:'TCP SYN unanswered',conf:'High',sev:'red'}}
+    else if(worst.state==='inonly'){v=`<b>${esc(cl)} → ${esc(tgt)}</b> arrives but is <b>never forwarded</b>: ${esc(C.host||'this firewall')} drops it.`;loc={where:C.host||'This firewall',whose:'Our side',what:'Packet in, nothing out',conf:'High',sev:'red'}}
+    else if(worst.state==='icmp'){v=`<b>${esc(cl)} → ${esc(tgt)}</b> is <b>rejected by ${esc(worst.icmp.src)}</b> (ICMP ${esc(worst.icmp.icmp.code)} unreachable).`;loc={where:worst.icmp.src,whose:'Device that sent the ICMP',what:'ICMP unreachable',conf:'High',sev:'red'}}
+    else{v=`<b>${esc(cl)} → ${esc(tgt)}</b>: <b>connection refused</b>. The path works; nothing accepts on port ${esc(String(worst.sp))}.`;loc={where:worst.srv,whose:'Destination host / service',what:'RST to SYN',conf:'High',sev:'red'}}
+    lvl='bad'}
+  else if(arpBad){v=`<b>No ARP reply for ${esc(arpBad.ip)}</b>: the host does not answer on this segment.`;lvl='bad';loc={where:'Local segment / VLAN',whose:'Host or switch port',what:'ARP unanswered',conf:'High',sev:'red'}}
+  else if(flows.some(f=>f.sev===2)||F.some(x=>x[0]==='red'||x[0]==='amber')){const f=flows.find(f=>f.sev===2);v=f?`<b>${esc(ep(f.cli,f.cp))} → ${esc(ep(f.srv,f.sp))}</b>: ${esc(S[f.state].toLowerCase())}.`:esc(F.find(x=>x[0]!=='green')[1]);lvl='warn'}
+  else if(flows.length||ECHO.size){v=`All ${flows.length+ECHO.size} conversation${flows.length+ECHO.size>1?'s':''} in this capture work both ways.`;lvl='ok'}
+  else{v='Packets found, but no TCP, UDP or ICMP conversation to judge.';lvl='warn'}
+  const t0=pk.find(p=>p.t!=null),t1=[...pk].reverse().find(p=>p.t!=null);
+  return{C,flows,F,v,lvl,loc,MAC,ARP,S,gw,gwInfo,span:t0&&t1?Math.max(0,t1.t-t0.t):0,worst}}
+function capNext(A){const w=A.worst,ip=w?w.srv:'<ip>',p=w?w.sp:'';
+  const N={fortinet:[[`diagnose debug flow filter addr ${ip}\ndiagnose debug flow show function-name enable\ndiagnose debug flow trace start 20\ndiagnose debug enable`,'Why the FortiGate forwards or drops it (policy, route, NAT). Stop: diagnose debug disable'],[`get router info routing-table details ${ip}`,'Which route and interface it uses']],
+   paloalto:[[`show session all filter destination ${ip}${p?' destination-port '+p:''}`,'Did the firewall create a session, and with what NAT?'],['show counter global filter delta yes packet-filter yes','Drop counters for the packet-diag filter (run twice)'],[`test routing fib-lookup virtual-router default ip ${ip}`,'Egress interface for the destination (legacy routing engine)']],
+   cisco:[[`show ip route ${ip}`,'Route towards the destination'],[`show ip cef ${ip}`,'Forwarding entry and next hop'],['show access-lists','Hit counts on the ACLs in the path']],
+   f5:[[`tmsh show sys connection cs-server-addr ${ip}`,'Connection table entries towards the destination'],[`tmsh show net route lookup ${ip}`,'Route the BIG-IP would use (v14+)']],
+   checkpoint:[[`fw ctl zdebug + drop | grep ${ip}`,'Is the gateway dropping it, and why'],[`fw monitor -F "0,0,${ip},${p||0},0" -F "${ip},${p||0},0,0,0"`,'Where it stops inside the gateway: i, I, o, O'],[`ip route get ${ip}`,'Expert mode: egress interface and next hop']],
+   host:[[`nc -vz -w 3 ${ip} ${p||'<port>'}`,'Test the port directly'],[`sudo traceroute -T -n -p ${p||443} ${ip}`,'TCP traceroute on the real port: shows where it stops'],[`ip route get ${ip}`,'Which interface and gateway Linux uses']]};
+  return N[cv]||N.host}
+function capHTML(A){const C=A.C;
+  let h=`<div class="verdict ${A.lvl==='bad'?'bad':A.lvl==='warn'?'warn':''}"><span class="num">3</span><p>${A.v}</p><button class="cpy" data-txt="cap">Copy summary</button></div>`;
+  if(A.loc)h+=locHTML(A.loc);
+  h+=`<div class="stats"><div class="stat"><b>${C.pk.length}</b><span>Packets read</span></div><div class="stat"><b>${A.flows.length}</b><span>Conversations</span></div><div class="stat"><b>${esc(C.ifn||'—')}</b><span>Capture interface</span></div><div class="stat"><b>${A.span?A.span.toFixed(1)+' s':'—'}</b><span>Time covered</span></div></div>`;
+  h+=`<div class="grid"><div class="card"><h2>What it means and what to do</h2><div style="margin-top:8px">${findingsHTML(A.F)||'<p class="note">Nothing flagged.</p>'}</div></div><div>`;
+  const sc={3:'red',2:'amber',1:'blue',0:'green'};
+  if(A.flows.length)h+=`<div class="card"><h2>Conversations</h2><div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Client → server</th><th>Proto</th><th>Packets →/←</th><th>Result</th></tr></thead><tbody>${A.flows.slice(0,60).map(f=>`<tr><td><code>${esc(ep(f.cli,f.cp))}</code> → <code>${esc(ep(f.srv,f.sp))}</code></td><td>${f.proto.toUpperCase()}</td><td>${f.a} / ${f.b}</td><td><span class="badge" style="color:var(--${sc[f.sev]})">${esc(A.S[f.state])}</span>${f.proto==='tcp'&&f.syn>1&&!f.synack?` <small class="note">${f.syn} SYNs</small>`:''}</td></tr>`).join('')}</tbody></table></div></div>`;
+  const macs=[...A.MAC.values()].sort((x,y)=>y.n-x.n).slice(0,12);
+  if(macs.length)h+=`<div class="card" style="margin-top:14px"><h2>MAC addresses</h2><div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>MAC</th><th>Vendor / role</th><th>Seen as</th></tr></thead><tbody>${macs.map(x=>{const v=vendorOf(x.mac);const role=v.k==='fhrp'?`${v.v}${v.g!=null?', group '+v.g:''}: a gateway virtual MAC`:v.v||'Unknown';return `<tr><td><code>${esc(x.mac)}</code></td><td>${esc(role)}</td><td>${x.ips.size?'Sends from '+esc([...x.ips].slice(0,3).join(', ')):''}${x.dstOf&&x.dstOf.size?(x.ips.size?'; ':'')+'Next hop for '+esc([...x.dstOf].slice(0,3).join(', '))+(x.dstOf.size>3?'…':''):''}</td></tr>`}).join('')}</tbody></table></div></div>`;
+  h+=`</div></div>`;
+  const key=C.pk.filter(p=>p.proto==='arp'||p.proto==='icmp'||p.dns||(p.proto==='tcp'&&/[SRF]/.test(p.flags||''))).slice(0,40);
+  if(key.length)h+=`<div class="card" style="margin-top:14px"><h2>Key packets</h2><div class="tl">${key.map(p=>{const bad=/R/.test(p.flags||'')||(p.icmp&&p.icmp.type==='unr')||(p.dns&&p.dns.rc),good=p.flags==='S.'||(p.icmp&&p.icmp.type==='rep')||(p.dns&&p.dns.resp&&!p.dns.rc);
+    const lab=p.proto==='arp'?(p.arp.op==='req'?`ARP who-has ${p.arp.who}`:`ARP ${p.arp.who} is-at ${p.arp.x}`):p.proto==='icmp'?`ICMP ${p.icmp.type==='unr'?'unreachable ('+p.icmp.code+')':p.icmp.type==='req'?'echo request':p.icmp.type==='rep'?'echo reply':p.icmp.type} ${p.src} → ${p.dst}`:p.dns?`DNS ${p.dns.resp?'reply '+(p.dns.rc||'OK'):'query '+p.dns.qt+' '+p.dns.q}`:`${({'S':'SYN','S.':'SYN-ACK','R':'RST','R.':'RST-ACK','F.':'FIN','FP.':'FIN'})[p.flags]||'TCP ['+p.flags+']'} ${ep(p.src,p.sp)} → ${ep(p.dst,p.dp)}`;
+    return `<div class="te"><span class="tt2">${esc(p.ts||'')}</span><span class="fd" style="background:var(--${bad?'red':good?'green':'slate'})"></span><div><b>${esc(lab)}</b>${p.ifn?`<small>${esc(p.ifn+(p.dir?' '+p.dir:''))}</small>`:''}</div></div>`}).join('')}</div></div>`;
+  const nx=capNext(A);
+  h+=`<div class="card" style="margin-top:14px"><h2>Run next on this ${esc(VENDORS[cv].name)} box</h2><div class="nx" style="margin-top:8px">${nx.map(([x,d])=>`<div class="cmd"><code>${esc(x).replace(/\n/g,'<br>')}<small>${esc(d)}</small></code><button data-c="${esc(x)}">Copy</button></div>`).join('')}</div></div>`;
+  return h}
+let CAPA=null;
+function runCap(){const t=$('cin').value,C=parseCap(t);CAPA=analyseCap(C);
+  $('cres').innerHTML=CAPA?capHTML(CAPA):(t.trim()?'<div class="verdict warn"><p>Nothing recognised yet. Paste tcpdump output (any -n / -e / -v options), Palo Alto view-pcap output, or FortiGate "diagnose sniffer packet" output.</p></div>':'');
+  $('cstatus').textContent=CAPA?`${C.pk.length} packets · ${CAPA.flows.length} conversations`:''}
+cmdList(capCmds(),'ccmds');
+$('t-cap').addEventListener('input',e=>{if(e.target.closest('#cbuild'))cmdList(capCmds(),'ccmds')});
+$('t-cap').addEventListener('change',e=>{if(e.target.closest('#cbuild'))cmdList(capCmds(),'ccmds')});
+$('ccmds').addEventListener('click',e=>{const b=e.target.closest('button');if(b)copy(capCmds()[b.dataset.i][0],b)});
+let ct;$('cin').addEventListener('input',()=>{clearTimeout(ct);ct=setTimeout(runCap,450)});
+$('cgo').addEventListener('click',()=>{runCap();$('cres').scrollIntoView({behavior:'smooth'})});
+$('csample-t').addEventListener('click',()=>{$('cin').value=SAMPLE_CAP;runCap()});
+$('csample-f').addEventListener('click',()=>{$('cin').value=SAMPLE_CAP_FGT;runCap()});
+$('cclear').addEventListener('click',()=>{$('cin').value='';runCap()});
+$('cres').addEventListener('click',e=>{const n=e.target.closest('.nx button');if(n){copy(n.dataset.c,n);return}const b=e.target.closest('.cpy');if(!b||!CAPA)return;
+  copy(plain(CAPA.v)+(CAPA.loc?`\nWhere: ${CAPA.loc.where}\nWhose: ${CAPA.loc.whose}\nWhat: ${CAPA.loc.what}`:'')+'\n'+CAPA.F.map(f=>'- '+f[1]).join('\n'),b)});
+
 const msg=t=>$('updmsg').textContent=t;
 $('oui').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const map=parseVendorText(await f.text());
   if(map.size<1000){msg(`${f.name} doesn't look like a vendor list (${map.size} entries found).`);return}
@@ -2322,7 +2645,7 @@ function exportMap(k){if(!S||!S.A.list.length){xtoast('Draw a map first');return
 $('fig').querySelector('.xtools').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(b){e.stopPropagation();exportMap(b.dataset.x)}});
 
 /* ===== saved session ===== */
-const SKEY='wai-session-v1',SF=['win','pin','vin','tgt','vtun','vpeer'];try{localStorage.removeItem(SKEY);localStorage.removeItem('wai-whois')}catch(e){}let ASKT=[],saveT=null,restored=null;
+const SKEY='wai-session-v1',SF=['win','pin','vin','tgt','vtun','vpeer','cin','chost','chost2','cport','cnet','cif'];try{localStorage.removeItem(SKEY);localStorage.removeItem('wai-whois')}catch(e){}let ASKT=[],saveT=null,restored=null;
 function saveNow(){try{const d={ts:Date.now(),hash:location.hash,f:Object.fromEntries(SF.map(k=>[k,$(k).value])),ask:$('ask').innerHTML?[...$('ask').querySelectorAll('input[data-q]')].map(c=>c.checked?1:0):ASKT,pos:[...TPOS.entries()]};
   if(!SF.some(k=>d.f[k].trim())&&!d.ask.some(Boolean)){sessionStorage.removeItem(SKEY);return}sessionStorage.setItem(SKEY,JSON.stringify(d))}catch(e){}}
 const saveSoon=()=>{clearTimeout(saveT);saveT=setTimeout(saveNow,700)};
@@ -2342,7 +2665,7 @@ document.body.insertAdjacentHTML('beforeend',`<div class="xpal" id="xpal" role="
 let PI=[],PS=0;const goTab=t=>{if(!cv)return;location.hash=cv+(t==='where'?'':'-'+t)};
 function palItems(q){const it=[],add=(g,t,ic,run,k)=>it.push({g,t,ic,run,k});
   if(/^\d{1,3}(\.\d{1,3}){0,3}$/.test(q)||/^[0-9a-f]{2}([:.-]?[0-9a-f]{2}){1,5}$/i.test(q)){if(cv)add('Find',`Find “${q}” in the ARP table and map`,'search',()=>{goTab('where');setTimeout(()=>{$('q').value=q;$('q').dispatchEvent(new Event('input'))},50)});if(cv&&/^\d{1,3}(\.\d{1,3}){3}(\/\d+)?$/.test(q))add('Find',`Trace ${q} through this box (route lookup)`,'go',()=>{goTab('where');setTimeout(()=>{$('rlq').value=q;$('rlf').requestSubmit();$('rl-card').scrollIntoView({behavior:'smooth'})},60)})}
-  if(cv){add('Go to','Where am I','port',()=>goTab('where'),VENDORS[cv].name);add('Go to','Ping & traceroute','go',()=>goTab('path'),VENDORS[cv].name);add('Go to','IPsec / VPN','go',()=>goTab('vpn'),VENDORS[cv].name)}
+  if(cv){add('Go to','Where am I','port',()=>goTab('where'),VENDORS[cv].name);add('Go to','Ping & traceroute','go',()=>goTab('path'),VENDORS[cv].name);add('Go to','IPsec / VPN','go',()=>goTab('vpn'),VENDORS[cv].name);add('Go to','Packet capture','go',()=>goTab('cap'),VENDORS[cv].name)}
   add('Go to','Home · all vendors','home',()=>{location.hash=''});for(const[k,v]of Object.entries(VENDORS))if(k!==cv)add('Go to',v.name,'go',()=>{location.hash=k},v.sub);
   add('Go to','Before you start · call checklist','check',()=>{location.hash='';setTimeout(()=>{if($('ask').hidden)$('vgrid').querySelector('.askbox').click();$('ask').scrollIntoView({behavior:'smooth'})},60)});
   if(cv&&S&&S.A){S.A.flags.forEach((f,i)=>add('Findings',f[1],'flag',()=>{goTab('where');setTimeout(()=>{const el=[...document.querySelectorAll('#flags .flag')].find(e=>e.firstElementChild&&e.textContent.startsWith(f[1]))||document.querySelectorAll('#flags .flag')[i];if(el){el.click();el.scrollIntoView({behavior:'smooth',block:'center'})}},60)},f[0]==='red'?'urgent':f[0]==='amber'?'check':'info'));
@@ -2371,7 +2694,7 @@ addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()===
 const FGH_URL='https://realcyberjay-crypto.github.io/FortiGate_Health/';
 const SI={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',check:'<path d="M9 11l2.5 2.5L16 9"/><rect x="4" y="4" width="16" height="16" rx="4"/>',fgh:'<path d="M3 12h4l3-7 4 14 3-7h4"/>',ipt:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.8 5.7 3.8 9s-1.2 6.3-3.8 9c-2.6-2.7-3.8-5.7-3.8-9S9.4 5.7 12 3"/>',search:XI.search};
 const si=k=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SI[k]}</svg>`;
-function renderWSide(){const T=[['where','Where am I'],['path','Ping & traceroute'],['vpn','IPsec / VPN']];
+function renderWSide(){const T=[['where','Where am I'],['path','Ping & traceroute'],['vpn','IPsec / VPN'],['cap','Packet capture']];
   let h=`<h6>Start</h6><a class="wnav${!cv&&$('ask').hidden?' on':''}" href="#" data-wn="home">${si('home')}<span class="t">Home</span></a><a class="wnav${!cv&&!$('ask').hidden?' on':''}" href="#" data-wn="ask">${si('check')}<span class="t">Before you start</span></a>
   <h6>Platforms</h6>`;
   for(const[k,v]of Object.entries(VENDORS)){h+=`<a class="wnav${cv===k?' on':''}" href="#${k}" style="--c:var(--${v.c})"><span class="vi">${esc(VIC[k]||v.name.slice(0,2))}</span><span class="t">${esc(v.name)}</span></a>`;
@@ -2399,6 +2722,7 @@ document.body.insertAdjacentHTML('afterbegin','<div class="lg-amb" aria-hidden="
 const LGI={where:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><path d="M10 6.5h4M17.5 10v4M6.5 10v4.5a3 3 0 0 0 3 3H14"/>',
  path:'<circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M7 17c4-1 3-9 7-10.5"/><path d="M3 6h4M5 4v4"/>',
  vpn:'<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M12 15v2"/>',
+ cap:'<path d="M3 12h3l2-5 3 10 3-7 2 2h5"/><circle cx="19" cy="6" r="2"/>',
  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.9"/><path d="M12 17.2v.1"/>',
  book:'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
  spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>'};
@@ -2406,7 +2730,8 @@ XI.help=LGI.help;XI.book=LGI.book;
 const lgi=(k,s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LGI[k]}</svg>`;
 const GOALS=[['where','Map the network','What is behind each port? Neighbours, subnets, gateways and next hops from ARP and routes.','Where am I'],
  ['path','Check a path','Real loss or ICMP rate limiting? Where latency jumps, and whose network it is in.','Ping & traceroute'],
- ['vpn','Fix a VPN','Which IKE stage failed, the likely cause, and a note for the far-end engineer.','IPsec / VPN']];
+ ['vpn','Fix a VPN','Which IKE stage failed, the likely cause, and a note for the far-end engineer.','IPsec / VPN'],
+ ['cap','Read a capture','Build the capture command, paste the output: which connection fails, where, and why.','Packet capture']];
 let GOAL='where';try{GOAL=localStorage.getItem('wai-goal')||'where'}catch(e){}
 if(!GOALS.some(g=>g[0]===GOAL))GOAL='where';
 const goalOf=k=>GOALS.find(g=>g[0]===k);
@@ -2427,7 +2752,7 @@ function lgHome(){$('lgpicks').innerHTML=`Opens <b>${esc(goalOf(GOAL)[3])}</b> f
 const renderHome0=renderHome;renderHome=function(){renderHome0();lgHome()};
 const setGoal=k=>{GOAL=k;try{localStorage.setItem('wai-goal',k)}catch(e){}lgHome()};
 document.querySelector('.lg-goals').addEventListener('click',e=>{const b=e.target.closest('.lg-goal');if(b)setGoal(b.dataset.g)});
-document.querySelector('.lg-goals').addEventListener('keydown',e=>{if(!/Arrow(Right|Left|Down|Up)/.test(e.key))return;e.preventDefault();const i=GOALS.findIndex(g=>g[0]===GOAL),n=(i+(/Right|Down/.test(e.key)?1:2))%3;setGoal(GOALS[n][0]);document.querySelector(`.lg-goal[data-g="${GOALS[n][0]}"]`).focus()});
+document.querySelector('.lg-goals').addEventListener('keydown',e=>{if(!/Arrow(Right|Left|Down|Up)/.test(e.key))return;e.preventDefault();const i=GOALS.findIndex(g=>g[0]===GOAL),n=(i+(/Right|Down/.test(e.key)?1:GOALS.length-1))%GOALS.length;setGoal(GOALS[n][0]);document.querySelector(`.lg-goal[data-g="${GOALS[n][0]}"]`).focus()});
 $('vgrid').addEventListener('click',e=>{const b=e.target.closest('.vbox[data-v]');if(!b)return;e.stopImmediatePropagation();go(b.dataset.v+(GOAL==='where'?'':'-'+GOAL))},true);
 $('lgask').onclick=()=>$('vgrid').querySelector('.askbox').click();
 new MutationObserver(lgHome).observe($('ask'),{attributes:true,attributeFilter:['hidden']});
@@ -2435,14 +2760,15 @@ new MutationObserver(lgHome).observe($('ask'),{attributes:true,attributeFilter:[
 /* tool pages: what-this-answers strip + live step ticks */
 const INTRO={where:['Map the network.','Paste ARP, routes and interfaces from the box you are on. You get every port, neighbour and next hop on one map, plus what to check first.','wsample','Try the sample',['l2','route']],
  path:['Check a path.','Paste ping or traceroute (or both). You get real loss versus ICMP rate limiting, where latency jumps, and whose network the problem is in.','psample-t','Try a sample traceroute',['path']],
- vpn:['Fix a VPN.','Paste IKE debug, VPN logs or tunnel status. You get the stage that failed, the likely cause, and a note for the peer engineer.','vsample-f','Try the FortiGate sample',['vpn']]};
+ vpn:['Fix a VPN.','Paste IKE debug, VPN logs or tunnel status. You get the stage that failed, the likely cause, and a note for the peer engineer.','vsample-f','Try the FortiGate sample',['vpn']],
+ cap:['Read a capture.','Build a tcpdump / sniffer command for this platform, paste the output, and see each connection\'s result: unanswered SYNs, resets, ICMP errors, ARP and DNS failures, and the gateway MAC.','csample-t','Try the sample capture',['path']]};
 for(const[t,[h,p,s,l,c]]of Object.entries(INTRO))$('t-'+t).insertAdjacentHTML('afterbegin',`<div class="lg-intro">${lgi(t,22)}<p><b>${h}</b> ${p}</p><div class="row"><button data-lgs="${s}">${xi('bolt',14)}${l}</button><button data-lgc="${c.join(',')}">${lgi('book',14)}Terms</button></div></div>`);
 $('vendor').addEventListener('click',e=>{const s=e.target.closest('[data-lgs]'),c=e.target.closest('[data-lgc]');if(s)$(s.dataset.lgs).click();if(c)openHelp('glossary','',c.dataset.lgc.split(','));setTimeout(lgSteps,80)});
 function lgSteps(){const has=id=>{const el=$(id);return!!el.textContent.trim()&&!/^Nothing recognised/.test(el.textContent.trim())};
-  const done={where:!!(S&&S.A&&S.A.list.length),path:has('pres'),vpn:has('vres')};
-  for(const[t,ta]of[['where','win'],['path','pin'],['vpn','vin']]){const n=$('t-'+t).querySelectorAll('.num'),p=!!$(ta).value.trim();if(n[0])n[0].classList.toggle('ok',p);if(n[1])n[1].classList.toggle('ok',p);if(n[2])n[2].classList.toggle('ok',p&&done[t])}}
+  const done={where:!!(S&&S.A&&S.A.list.length),path:has('pres'),vpn:has('vres'),cap:has('cres')};
+  for(const[t,ta]of[['where','win'],['path','pin'],['vpn','vin'],['cap','cin']]){const n=$('t-'+t).querySelectorAll('.num'),p=!!$(ta).value.trim();if(n[0])n[0].classList.toggle('ok',p);if(n[1])n[1].classList.toggle('ok',p);if(n[2])n[2].classList.toggle('ok',p&&done[t])}}
 $('vendor').addEventListener('input',lgSteps);
-for(const id of['sum','pres','vres'])new MutationObserver(lgSteps).observe($(id),{childList:true,subtree:true,characterData:true});
+for(const id of['sum','pres','vres','cres'])new MutationObserver(lgSteps).observe($(id),{childList:true,subtree:true,characterData:true});
 
 /* help & glossary */
 const GC={l2:['Layer 2 & neighbours','teal','where'],route:['Routing','blue','where'],path:['Ping & traceroute','amber','path'],vpn:['IPsec / VPN','pink','vpn'],tool:['This toolkit','slate','']};
