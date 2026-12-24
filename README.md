@@ -4,13 +4,14 @@ A single-file, offline web tool for engineers who join troubleshooting calls on 
 
 **Live:** https://realcyberjay-crypto.github.io/Where_Am_I_Field_Toolkit/
 
-Pick the device you're logged into (FortiGate, Palo Alto, Cisco, F5, Check Point, or a Windows/Linux host), run the read-only commands it lists, and paste the output.
+Pick the device you're logged into (FortiGate, Palo Alto, Cisco IOS / IOS-XE, Cisco ASA, Cisco FTD, F5, Check Point, or a Windows/Linux host), run the read-only commands it lists, and paste the output.
 
 ## What it does
 
 - **Where am I** — turns ARP, routing-table and interface output into an interactive topology: ports, subnets, neighbours identified by MAC vendor (IEEE OUI database), gateway VIPs, next hops and the networks behind them. Drag devices, click links and devices for details, search by IP/MAC/vendor, and trace an IP or subnet through the box.
 - **Ping & traceroute** — loss, latency, jitter and MOS from ping; hop-by-hop traceroute analysis that separates real loss from ICMP rate limiting, spots latency steps, routing loops and geographic detours, and says where the problem is and whose network it's in. Optional RDAP/RIPEstat lookups add carrier and location for public hops.
-- **IPsec / VPN** — reads IKE debug and VPN logs, shows which negotiation stage failed and the likely root cause, compares both sides' proposals, and drafts a note for the peer's engineer.
+- **IPsec / VPN** — reads IKE debug and VPN logs, shows which negotiation stage failed and the likely root cause, compares both sides' proposals, and drafts a note for the peer's engineer. Recognises a tunnel that is administratively down (FortiGate "ignoring request to establish IPsec SA") and says there is nothing to change on the peer's side.
+- **Packet capture** — builds the capture command for the platform (filter by host, second host, port, protocol, network and direction), then reads the output: tcpdump (`-n`, `-e`, `-v`, `-i any`), FortiGate `diagnose sniffer packet`, Palo Alto `view-pcap`, Check Point `fw monitor`, Cisco ASA / FTD `show capture` (including ASP drop reasons) and IOS-XE `show monitor capture buffer brief`. Each conversation gets a result (SYN with no answer, refused, reset, ICMP rejected, one-way, retransmissions, zero window), plus ARP, DNS and ping checks, the next-hop MAC (HSRP / VRRP virtual MACs recognised), where `fw monitor` shows a packet stopping inside the gateway, and NAT before / after.
 
 - **LLDP / CDP neighbours** — paste `show cdp/lldp neighbors detail`, `diagnose lldprx neighbor summary`, `show lldp neighbors all` or `lldpctl` and the map names the switch, AP or phone behind each port, with their port, model and management IP. Native VLAN and duplex mismatches are flagged.
 - **Ticket notes** — one click builds an editable note for ServiceNow or email: checklist, interfaces, neighbours, findings, path and VPN verdicts, next steps.
