@@ -736,22 +736,22 @@ const VENDORS={
   wc:[['set cli pager off','Turn off paging'],['show arp all','Neighbours: IP, MAC, interface'],['show routing route','Finds upstream and routed networks (legacy routing engine)'],['show advanced-routing route','Use this instead if Advanced Routing is enabled (PAN-OS 10.2+)'],['show lldp neighbors all','Optional: the switch on each port (LLDP must be enabled on the interface)'],['show interface all','Port speed, duplex and link state, plus zone, virtual router and IP per interface']],
   pc:[['ping count 100 host {ip}','Loss, latency (uses the MGT port by default)'],['ping source <interface-ip> count 100 host {ip}','From a data-plane interface: usually what you want'],['traceroute host {ip}','Path (from MGT)'],['traceroute source <interface-ip> host {ip}','Path from a data-plane interface']]},
  cisco:{name:'Cisco',sub:'IOS / IOS-XE routers and switches',os:'Cisco IOS',c:'blue',where:'ok',
-  wc:[['terminal length 0','Turn off paging'],['show ip arp','Neighbours: IP, MAC, interface'],['show ip route','Finds upstream and routed networks'],['show ip interface brief','Interface IPs and status'],['show cdp neighbors detail','Switches, APs and phones on each port: name, model, port, IP'],['show lldp neighbors detail','Same for non-Cisco neighbours, if LLDP is on']],
+  wc:[['terminal length 0','Turn off paging'],['show ip arp','Neighbours: IP, MAC, interface'],['show ip route','Finds upstream and routed networks'],['show ip interface brief','Interface IPs and status'],['show interfaces | include line protocol|uplex','Speed and duplex per interface'],['show interfaces status','Switches: speed and duplex per port in one table'],['show cdp neighbors detail','Switches, APs and phones on each port: name, model, port, IP'],['show lldp neighbors detail','Same for non-Cisco neighbours, if LLDP is on']],
   pc:[['ping {ip} repeat 100','Loss, latency'],['ping {ip} source <interface> repeat 100','From a specific interface'],['traceroute {ip} numeric','Path, no DNS lookups (faster)']]},
  f5:{name:'F5',sub:'BIG-IP (tmsh and bash)',os:'F5 BIG-IP',c:'pink',where:'ok',
-  wc:[['tmsh show net arp','Neighbours on data-plane VLANs'],['tmsh list net self','Self IPs and VLANs'],['tmsh list net route','Static routes, including default']],
+  wc:[['tmsh show net arp','Neighbours on data-plane VLANs'],['tmsh list net self','Self IPs and VLANs'],['tmsh list net route','Static routes, including default'],['tmsh show net interface','Port status and media (speed / duplex)'],['tmsh list net vlan','Which ports each VLAN uses, so VLANs get a speed']],
   pc:[['ping -c 100 {ip}','From bash (advanced shell)'],['traceroute -n {ip}','Path, no DNS lookups']]},
  asa:{name:'Cisco ASA',sub:'ASA firewalls (ASDM / CLI)',os:'Cisco ASA',c:'blue',where:'ok',
-  wc:[['terminal pager 0','Turn off paging'],['show arp','Neighbours: interface name, IP, MAC'],['show route','Finds upstream and routed networks'],['show ip address','Interface names, IPs and masks'],['show interface ip brief','Physical interface status']],
+  wc:[['terminal pager 0','Turn off paging'],['show arp','Neighbours: interface name, IP, MAC'],['show route','Finds upstream and routed networks'],['show ip address','Interface names, IPs and masks'],['show interface ip brief','Physical interface status'],['show interface | include Interface|uplex','Speed and duplex per interface']],
   pc:[['ping {ip} repeat 100','Loss, latency'],['ping <nameif> {ip} repeat 100','From a specific interface, e.g. ping inside {ip} repeat 100'],['traceroute {ip} numeric','Path, no DNS lookups']]},
  ftd:{name:'Cisco FTD',sub:'Secure Firewall Threat Defense (FMC / FDM)',os:'Cisco FTD',c:'indigo',where:'ok',
-  wc:[['show arp','Neighbours: interface name, IP, MAC (> prompt)'],['show route','Finds upstream and routed networks'],['show ip address','Interface names, IPs and masks'],['show interface ip brief','Physical interface status']],
+  wc:[['show arp','Neighbours: interface name, IP, MAC (> prompt)'],['show route','Finds upstream and routed networks'],['show ip address','Interface names, IPs and masks'],['show interface ip brief','Physical interface status'],['show interface | include Interface|uplex','Speed and duplex per interface']],
   pc:[['ping {ip} repeat 100','Data interfaces (ping system {ip} uses the management interface)'],['traceroute {ip} numeric','Path, no DNS lookups']]},
  checkpoint:{name:'Check Point',sub:'Gaia gateways (expert / clish)',os:'Check Point',c:'teal',where:'ok',
-  wc:[['vsenv <VS-ID>','VSX only (expert mode): switch to the Virtual System first. Skip on normal gateways'],['arp -an','Expert mode: neighbours'],['ip route show','Expert mode: routes'],['ip -4 -o addr show','Expert mode: interface IPs (works on every Gaia version)'],['clish -c "show interfaces all"','Link state, speed and duplex per interface (runs from expert mode; on VSX, physical ports show in VS 0)'],['show route','Alternative in clish: routes']],
+  wc:[['vsenv <VS-ID>','VSX only (expert mode): switch to the Virtual System first. Skip on normal gateways'],['arp -an','Expert mode: neighbours'],['ip route show','Expert mode: routes'],['ip -4 -o addr show','Expert mode: interface IPs (works on every Gaia version)'],['for i in /sys/class/net/*; do echo \"${i##*/} speed $(cat $i/speed 2>/dev/null) duplex $(cat $i/duplex 2>/dev/null)\"; done','Expert mode: speed and duplex of every interface in one go'],['clish -c "show interfaces all"','Link state, speed and duplex per interface (runs from expert mode; on VSX, physical ports show in VS 0)'],['show route','Alternative in clish: routes']],
   pc:[['ping -c 100 {ip}','Expert or clish'],['ping -I <interface-ip> -c 100 {ip}','From a specific interface'],['traceroute -n {ip}','Path, no DNS lookups']]},
  host:{name:'Windows / Linux',sub:'Server, laptop or jump box',os:'Host',c:'green',where:'ok',
-  wc:[['arp -a','Windows: neighbours'],['ip neigh','Linux: neighbours'],['ip route','Linux: routes'],['ip -br addr','Linux: interface IPs'],['lldpctl','Linux, if lldpd is installed: the switch and port this server is plugged into']],
+  wc:[['arp -a','Windows: neighbours'],['ip neigh','Linux: neighbours'],['ip route','Linux: routes'],['ip -br addr','Linux: interface IPs'],['for i in /sys/class/net/*; do echo \"${i##*/} speed $(cat $i/speed 2>/dev/null) duplex $(cat $i/duplex 2>/dev/null)\"; done','Linux: speed and duplex per interface'],['Get-NetAdapter | Format-Table -AutoSize','Windows PowerShell: link speed per adapter'],['lldpctl','Linux, if lldpd is installed: the switch and port this server is plugged into']],
   pc:[['ping -n 100 {ip}','Windows'],['tracert -d {ip}','Windows path, no DNS (faster)'],['ping -c 100 {ip}','Linux / macOS'],['mtr -rwc 100 {ip}','Linux: best single test, loss per hop'],['traceroute -n {ip}','Linux / macOS path']]}
 };
 /* ---------- vendor database ---------- */
@@ -869,6 +869,11 @@ function parse(text,os){
   const R={host:'',arp:[],routes:[],ifs:{},os};
   const IF=n=>R.ifs[n]||(R.ifs[n]={name:n,ip:'',p:null,status:'',speed:'',arp:[],routes:[],conn:null});
   let cur=null,win=null,cpI=null,m;const asaSeen=new Set(),physOf={};
+  let ciCur=null,ethCur=null;const later=[],fgPar={};
+  const spd=(n,u)=>{n=+n;if(!n||n<0)return '';if(/^G/i.test(u||''))n*=1000;return n>=1000?(n/1000)+' Gbps':n+' Mbps'};
+  const dx=d=>d&&/full|half/i.test(d)?' · '+d.toLowerCase()+' duplex':'';
+  const CIX={gi:'GigabitEthernet',te:'TenGigabitEthernet',fa:'FastEthernet',tw:'TwoGigabitEthernet',fi:'FiveGigabitEthernet',twe:'TwentyFiveGigE',fo:'FortyGigabitEthernet',hu:'HundredGigE',eth:'Ethernet',et:'Ethernet',po:'Port-channel'};
+  let fgEdit=null;
   const arp=(ip,mac,ifn)=>{mac=normMac(mac);if(!multicast(mac))R.arp.push({ip,mac,ifn})};
   for(const line of text.split(/\r?\n/)){
     if((m=line.match(/\bshow interface\s+([\w.:-]+)\s*"?\s*$/i))&&!/^(all|brief|status|description|counters|trunk|ip)$/i.test(m[1])){cpI=IF(m[1])}
@@ -882,6 +887,30 @@ function parse(text,os){
       if(/^\s*(mac-addr|type|mtu|auto-negotiation|ipv6-\S+|monitor-mode|link-speed|comments)\b/i.test(line))continue;
       if(line.trim()==='')continue;
       cpI=null}
+    /* Cisco IOS / ASA / FTD show interface(s) header + duplex line */
+    if(m=line.match(/^\s*Interface\s+(\S+)\s+"([^"]*)",\s+is\s+(up|down|administratively down),\s+line protocol is\s+(up|down)/i)){ciCur=IF(m[2]||m[1]);if(m[2])physOf[m[1]]=m[2];ciCur.status=/admin/i.test(m[3])?'admin down':m[3]==='up'&&m[4]==='up'?'up':'down';continue}
+    if(m=line.match(/^([A-Z][\w\/.:-]*\d)\s+is\s+(up|down|administratively down),\s+line protocol is\s+(up|down)/i)){ciCur=IF(m[1]);ciCur.status=/admin/i.test(m[2])?'admin down':m[2]==='up'&&m[3]==='up'?'up':'down';continue}
+    if(ciCur&&/duplex/i.test(line)&&(m=line.match(/(\d+)\s?(Mb\/s|Mbps|Gb\/s|Gbps)/i))){const d=(line.match(/\((full|half)-duplex\)/i)||line.match(/\b(full|half)[- ]?duplex/i)||[])[1];ciCur.speed=spd(m[1],m[2])+dx(d);ciCur=null;continue}
+    if(ciCur&&/duplex/i.test(line)){if(ciCur.status!=='up')ciCur.speed='— (link down)';ciCur=null;continue}
+    /* Cisco switch show interfaces status */
+    if(m=line.match(/^\s*([A-Za-z]{2,3}\d[\w\/.]*)\s+(?:.*?\s)?(connected|notconnect|disabled|err-disabled|inactive|monitoring|suspended)\s+\S+\s+(a-)?(full|half|auto)\s+(a-)?(\d+G?|auto)\s/i)){
+      const sh=m[1],k=(sh.match(/^[A-Za-z]+/)[0]).toLowerCase(),full=(CIX[k]||sh.match(/^[A-Za-z]+/)[0])+sh.slice(k.length);
+      const mm=m.slice();later.push(()=>{const m=mm,f=R.ifs[full]||R.ifs[sh]||IF(full);const up=/^connected/i.test(m[2]);if(!f.status)f.status=up?'up':m[2].toLowerCase();
+        f.speed=up&&m[6]!=='auto'?spd(/G$/i.test(m[6])?m[6].slice(0,-1):m[6],/G$/i.test(m[6])?'G':'M')+dx(m[4]):up?'':'— ('+m[2].toLowerCase()+')'});continue}
+    /* Linux ethtool / sysfs loop */
+    if(m=line.match(/^Settings for (\S+):\s*$/)){ethCur=m[1];continue}
+    if(ethCur&&(m=line.match(/^\s*Speed:\s*(\d+)\s*Mb\/s/i))){const n=ethCur,v=m[1];later.push(()=>{if(R.ifs[n])R.ifs[n].speedN=v});continue}
+    if(ethCur&&(m=line.match(/^\s*Duplex:\s*(\w+)/i))){const n=ethCur,d=m[1];later.push(()=>{const f=R.ifs[n];if(f&&f.speedN)f.speed=spd(f.speedN)+dx(d)});continue}
+    if(m=line.match(/^\s*([\w.@-]+) speed (-?\d*) duplex (\w*)\s*$/)){const n=m[1].split('@')[0],v=m[2],d=m[3];if(v!=='')later.push(()=>{const f=R.ifs[n];if(f)f.speed=+v>0?spd(v)+dx(d):'— (no link)'});continue}
+    /* Windows Get-NetAdapter */
+    if(m=line.match(/^(\S.*?)\s{2,}.*?\s(Up|Disconnected|Disabled|Not Present)\s+([0-9A-F]{2}(?:-[0-9A-F]{2}){5})\s+([\d.]+)\s?([KMG])bps\s*$/i)){const n=m[1].trim(),st=m[2],v=+m[4]*(m[5].toUpperCase()==='G'?1000:m[5].toUpperCase()==='K'?0.001:1);later.push(()=>{const f=R.ifs[n]||Object.values(R.ifs).find(x=>x.name.endsWith(n));if(f)f.speed=/^Up$/i.test(st)?spd(v):'— ('+st.toLowerCase()+')'});continue}
+    /* F5 tmsh show net interface */
+    if(m=line.match(/^\s*(\d+\.\d+|mgmt)\s+(up|down|disabled|uninit|unpopulated)\s+.*?\s(?:(\d+)[A-Z]*-(FD|HD)|none)\s*$/i)){(R.f5sp||(R.f5sp={}))[m[1]]=m[3]?spd(m[3])+dx(m[4]==='FD'?'full':'half'):'— ('+m[2].toLowerCase()+')';continue}
+    /* FortiGate show system interface: VLAN parent */
+    if(m=line.match(/^\s*edit\s+"([^"]+)"\s*$/)){fgEdit=m[1];continue}
+    if(fgEdit&&(m=line.match(/^\s*set interface\s+"([^"]+)"/))){fgPar[fgEdit]=m[1];continue}
+    if(fgEdit&&(m=line.match(/^\s*set ip\s+(\d{1,3}(?:\.\d{1,3}){3})[\s\/]+(\d{1,3}(?:\.\d{1,3}){3}|\d{1,2})\s*$/))){const f=IF(fgEdit);if(!f.ip&&m[1]!=='0.0.0.0'){f.ip=m[1];f.p=m[2].includes('.')?m2p(m[2]):+m[2];if(!f.status)f.status='up'}continue}
+    if(fgEdit&&/^\s*next\s*$/.test(line)){fgEdit=null;continue}
     const h=hostOf(line);if(h){R.host=h;continue}
     if(m=line.match(RX.fgArp)){arp(m[1],m[2],m[3]);continue}
     if(m=line.match(RX.ciArp)){arp(m[1],m[2],m[3]||'');continue}
@@ -904,16 +933,23 @@ function parse(text,os){
     if(m=line.match(RX.fgIf)){cur=/onboard/i.test(m[1])?null:IF(m[1].trim());continue}
     if(cur&&(m=line.match(RX.fgIp))){if(m[1]!=='0.0.0.0'){cur.ip=m[1];cur.p=m2p(m[2])}continue}
     if(cur&&(m=line.match(RX.fgSt))){cur.status=m[1].toLowerCase();continue}
-    if(cur&&(m=line.match(RX.fgSp))){cur.speed=m[1].trim();continue}
+    if(cur&&(m=line.match(RX.fgSp))){const v=m[1].trim(),x=v.match(/^(\d+)\s*Mbps\s*\(Duplex:\s*(\w+)\)/i);cur.speed=x?spd(x[1])+dx(x[2]):/^n\/a$/i.test(v)?(cur.status==='down'?'— (link down)':'n/a'):v;continue}
     if(m=line.match(RX.paHw)){const f=IF(m[1]),x=m[2].match(/^(.*)\/(.*)\/(up|down)/i);if(x){f.status=x[3].toLowerCase();const sp=/^\d+$/.test(x[1])?(+x[1]>=1000?(+x[1]/1000)+' Gbps':x[1]+' Mbps'):'';f.speed=sp?sp+(/^(full|half)$/i.test(x[2])?' · '+x[2].toLowerCase()+' duplex':''):(f.status==='down'?'— (link down)':'')}f.mac=m[3].toLowerCase();continue}
     if(m=line.match(RX.paLg)){const f=IF(m[1]),t=m[2].split(/\s+/).filter(Boolean),vr=t.find(x=>/^vr:/i.test(x));if(vr)f.vr=vr.slice(3);const z=t.filter(x=>!/^vr:|^\d+$|^(N\/A|vwire|vlan:.*|ha)$/i.test(x));if(z.length)f.zone=z[0];if(m[3]&&m[3]!=='0.0.0.0'){f.ip=m[3];f.p=+m[4]}continue}
     if(m=line.match(RX.ciIf)){const f=IF(m[1]);if(m[2]!=='unassigned')f.ip=m[2];f.status=m[3].toLowerCase()==='up'&&m[4].toLowerCase()==='up'?'up':m[3].toLowerCase()}
   }
   for(const[ph,nm]of Object.entries(physOf))if(R.ifs[ph]&&R.ifs[nm]&&ph!==nm){const P=R.ifs[ph],N=R.ifs[nm];if(P.status)N.status=P.status;if(!N.ip&&P.ip)N.ip=P.ip;delete R.ifs[ph]}
+  for(const fn of later)fn();
   for(const f of Object.values(R.ifs))if(f.cpSp!==undefined&&!f.speed)f.speed=f.cpSp?f.cpSp+(f.cpDx?' · '+f.cpDx+' duplex':''):(f.status==='down'?'— (link down)':'');
   /* F5 tmsh list blocks */
   for(const b of text.matchAll(/net self (\S+) \{([\s\S]*?)\n\}/g)){const a=b[2].match(/address\s+(\d{1,3}(?:\.\d{1,3}){3})(?:%\d+)?\/(\d+)/),v=b[2].match(/vlan\s+(\S+)/);if(a&&v){const f=IF(base(v[1]));f.ip=a[1];f.p=+a[2];f.status='up';R.routes.push({code:'C',net:netOf(a[1],+a[2]).split('/')[0],p:+a[2],via:'',ifn:f.name})}}
   for(const b of text.matchAll(/net route (\S+) \{([\s\S]*?)\n\}/g)){const g=b[2].match(/gw\s+(\d{1,3}(?:\.\d{1,3}){3})/),n=b[2].match(/network\s+(\S+)/);if(g&&n){const d=n[1]==='default'?'0.0.0.0/0':n[1].replace(/%\d+/,'');const[x,p]=d.split('/');R.routes.push({code:'S',net:x,p:+(p||32),via:g[1],ifn:''})}}
+  /* F5: VLAN speed from its ports */
+  if(R.f5sp)for(const b of text.matchAll(/net vlan (\S+) \{([\s\S]*?)\n\}/g)){const n=base(b[1]),ports=[...b[2].matchAll(/^\s{8}(\d+\.\d+|\d+)\s*\{/gm)].map(x=>x[1]),sp=ports.map(x=>R.f5sp[x]).filter(Boolean);if(R.ifs[n]&&sp.length&&!R.ifs[n].speed)R.ifs[n].speed=sp[0]+(ports.length>1?` (port ${ports[0]} of ${ports.length})`:` (port ${ports[0]})`)}
+  /* sub-interfaces and FortiGate VLANs take the parent port's speed */
+  for(const n of Object.keys(fgPar))if(R.ifs[fgPar[n]])IF(n);
+  for(const f of Object.values(R.ifs)){if(f.speed)continue;const par=fgPar[f.name]||(f.name.match(/^(.+)\.\d{1,4}$/)||[])[1];const P=par&&R.ifs[par];if(P&&P.speed&&!/^—/.test(P.speed))f.speed=P.speed.split(' · ')[0]+` (via ${par})`}
+  for(const f of Object.values(R.ifs))if(!f.speed&&/^(Vlan|Loopback|Tunnel|BVI)\d/i.test(f.name))f.speed=/^Vlan/i.test(f.name)?'virtual (SVI)':'virtual'
   /* interface subnet from interface IP when no connected route */
   for(const f of Object.values(R.ifs))if(f.ip&&f.p!=null&&!R.routes.some(r=>!r.via&&r.ifn===f.name))R.routes.push({code:'C',net:netOf(f.ip,f.p).split('/')[0],p:f.p,via:'',ifn:f.name,auto:1});
   for(const r of R.routes){if(!r.via&&r.ifn){const f=IF(r.ifn);if(!f.conn||f.conn.auto)f.conn=r;if(f.p==null)f.p=r.p}}
@@ -2700,24 +2736,25 @@ function pktLab(p){if(p.proto==='arp')return p.arp.op==='req'?`ARP who-has ${p.a
   if(p.proto==='tcp'){const f=p.flags||'',n={'S':'SYN','S.':'SYN-ACK','R':'RST','R.':'RST-ACK','F.':'FIN','FP.':'FIN','.':'ACK','P.':'PSH-ACK'}[f]||'TCP ['+f+']';return n+(p.len?` ${p.len} B`:'')+(p.retr?' (retransmission)':'')+(p.win===0?' win 0':'')}
   if(p.proto==='udp')return 'UDP'+(p.len?` ${p.len} B`:'');return (p.proto||'IP').toUpperCase()}
 function pktCol(p){return /R/.test(p.flags||'')||(p.icmp&&(p.icmp.type==='unr'||p.icmp.type==='ttl'))||(p.dns&&p.dns.rc)||p.drop?'red':p.retr||p.win===0?'amber':p.flags==='S.'||(p.icmp&&p.icmp.type==='rep')||(p.dns&&p.dns.resp&&!p.dns.rc)?'green':'slate'}
-function ladderSVG(A,f){const C=A.C,fw=C.kind==='fwmon',L=f.pk.slice(0,40),E=f.icmp?[f.icmp]:[],all=[...L,...E].sort((a,b)=>a.t-b.t);if(!all.length)return '';
-  const noT=all.every(p=>!p.ts),W=760,xA=150,xB=fw?690:640,xG=fw?(xA+xB)/2:0,rh=34,top=58,H=top+all.length*rh+18,t0=all[0].t;
+function ladderSVG(A,f){const C=A.C,fw=C.kind==='fwmon'||!!(f.dropA||f.dropB),L=f.pk.slice(0,40),E=f.icmp?[f.icmp]:[],all=[...L,...E].sort((a,b)=>a.t-b.t);if(!all.length)return '';
+  const noT=all.every(p=>!p.ts),W=760,xA=150,xB=fw?690:640,xG=fw?(xA+xB)/2:0,rh=34,top=58,tall=p=>p.drop||(fw&&p.stage&&p.stage!=='out'),Y=[];{let y=top;for(const p of all){Y.push(y);y+=rh+(tall(p)?18:0)}var H=y+18}const t0=all[0].t;
   let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Packet ladder for ${esc(ep(f.cli,f.cp))} to ${esc(ep(f.srv,f.sp))}" style="width:100%;height:auto;display:block;font-family:var(--sans)">
   <defs><marker id="lah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>`;
   const col=(x,t,s2)=>`<line x1="${x}" y1="${top-12}" x2="${x}" y2="${H-6}" stroke="var(--line)" stroke-width="2"/><text x="${x}" y="20" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">${esc(t)}</text><text x="${x}" y="37" text-anchor="middle" font-size="11.5" fill="var(--mute)" font-family="var(--mono)">${esc(s2)}</text>`;
-  g+=col(xA,'Client',ep(f.cli,f.cp))+col(xB,'Server',ep(f.srv,f.sp));if(fw)g+=col(xG,C.host||'Gateway','i → I → o → O');
-  all.forEach((p,i)=>{const y=top+i*rh,dt=p.t-t0,c=pktCol(p),A2=p.src===f.cli&&(p.sp==null||p.sp===f.cp);let x1=A2?xA:xB,x2=A2?xB:xA,stop='';
+  g+=col(xA,'Client',ep(f.cli,f.cp))+col(xB,'Server',ep(f.srv,f.sp));if(fw)g+=col(xG,C.host||(C.kind==='fwmon'?'Gateway':'Firewall'),C.kind==='fwmon'?'i → I → o → O':'ASP drop capture');
+  all.forEach((p,i)=>{const y=Y[i],dt=p.t-t0,c=pktCol(p),A2=p.src===f.cli&&(p.sp==null||p.sp===f.cp);let x1=A2?xA:xB,x2=A2?xB:xA,stop='';
     if(p.icmp&&E.includes(p)){x1=xB;x2=xA}
-    if(fw&&p.stage&&p.stage!=='out'){x2=xG+(A2?-8:8);stop=p.stage}
+    if(fw&&p.stage&&p.stage!=='out'){x2=xG+(A2?-8:8);stop='stops after '+p.stage}
+    else if(p.drop){x2=xG+(A2?-8:8);stop='dropped: '+p.drop.code}
     const mx=(x1+x2)/2;
     g+=`<text x="10" y="${y+14}" font-size="11.5" fill="var(--mute)" font-family="var(--mono)">${noT?'#'+(i+1):dt<10?dt.toFixed(3)+' s':dt.toFixed(1)+' s'}</text>`;
     g+=`<line x1="${x1}" y1="${y+4}" x2="${x2}" y2="${y+18}" stroke="var(--${c})" stroke-width="2" ${p.retr?'stroke-dasharray="5 4"':''} marker-end="url(#lah)"/>`;
     g+=`<text x="${mx}" y="${y+4}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--${c==='slate'?'ink':c})">${esc(pktLab(p)+(E.includes(p)?' from '+p.src:''))}</text>`;
-    if(stop)g+=`<g stroke="var(--red)" stroke-width="2.5"><line x1="${x2-6}" y1="${y+12}" x2="${x2+6}" y2="${y+24}"/><line x1="${x2+6}" y1="${y+12}" x2="${x2-6}" y2="${y+24}"/></g><text x="${x2+(A2?14:-14)}" y="${y+26}" text-anchor="${A2?'start':'end'}" font-size="11" fill="var(--red)">stops after ${esc(stop)}</text>`;
-    if(p.drop)g+=`<text x="${mx}" y="${y+31}" text-anchor="middle" font-size="11" fill="var(--red)">dropped: ${esc(p.drop.code)}</text>`});
+    if(stop)g+=`<g stroke="var(--red)" stroke-width="2.5"><line x1="${x2-6}" y1="${y+12}" x2="${x2+6}" y2="${y+24}"/><line x1="${x2+6}" y1="${y+12}" x2="${x2-6}" y2="${y+24}"/></g><text x="${x2+(A2?14:-14)}" y="${y+26}" text-anchor="${A2?'start':'end'}" font-size="11.5" fill="var(--red)">${esc(stop)}</text>`;
+  });
   return g+`</svg>`+(f.pk.length>40?`<p class="note">First 40 of ${f.pk.length} packets.</p>`:'')}
 function ladderCard(A,i){const f=A.flows[i];if(!f)return '';
-  return `<div class="card" id="ladder" style="margin-top:14px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="flex:1">Packet ladder</h2><span class="note">${esc(ep(f.cli,f.cp))} → ${esc(ep(f.srv,f.sp))} · ${esc(A.S[f.state])}</span></div><p class="note" style="margin:4px 0 8px">Click a row in Conversations to draw another one. Dashed = retransmission${A.C.kind==='fwmon'?'; ✕ = where fw monitor last saw it':''}.</p><div class="scroll">${ladderSVG(A,f)}</div></div>`}
+  return `<div class="card" id="ladder" style="margin-top:14px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="flex:1">Packet ladder</h2><span class="note">${esc(ep(f.cli,f.cp))} → ${esc(ep(f.srv,f.sp))} · ${esc(A.S[f.state])}</span></div><p class="note" style="margin:4px 0 8px">Click a row in Conversations to draw another one. Dashed = retransmission${A.C.kind==='fwmon'?'; ✕ = where fw monitor last saw it':f.dropA||f.dropB?'; ✕ = dropped by the firewall':''}.</p><div class="scroll">${ladderSVG(A,f)}</div></div>`}
 function timelineHTML(C){const pk=C.pk.slice(0,400);if(!pk.length)return '';const t0=pk[0].t;let prev=t0;
   return pk.map(p=>{const dt=p.t-t0,gap=p.t-prev;prev=p.t;const c=pktCol(p);
     return `${gap>=1?`<div class="te" style="grid-template-columns:1fr"><small style="color:var(--amber)">⋯ ${gap.toFixed(1)} s gap</small></div>`:''}<div class="te"><span class="tt2">${p.ts?'+'+dt.toFixed(3):''}</span><span class="fd" style="background:var(--${c})"></span><div><b>${esc(pktLab(p))} ${esc(ep(p.src,p.sp))} → ${esc(ep(p.dst,p.dp))}</b>${p.ifn||p.pts?`<small>${esc(p.pts?p.pts.map((x,i)=>p.ifs[i]+':'+x).join(' → '):p.ifn+(p.dir?' '+p.dir:''))}</small>`:''}</div></div>`}).join('')+(C.pk.length>400?`<p class="note">First 400 of ${C.pk.length} packets.</p>`:'')}
