@@ -2931,7 +2931,7 @@ addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()===
 
 /* ===== sidebar navigation ===== */
 const FGH_URL='https://realcyberjay-crypto.github.io/FortiGate_Health/';
-const SI={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',check:'<path d="M9 11l2.5 2.5L16 9"/><rect x="4" y="4" width="16" height="16" rx="4"/>',fgh:'<path d="M3 12h4l3-7 4 14 3-7h4"/>',ipt:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.8 5.7 3.8 9s-1.2 6.3-3.8 9c-2.6-2.7-3.8-5.7-3.8-9S9.4 5.7 12 3"/>',search:XI.search};
+const SI={cst:'<path d="M3 12h4l2-6 4 12 2-6h6"/>',home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',check:'<path d="M9 11l2.5 2.5L16 9"/><rect x="4" y="4" width="16" height="16" rx="4"/>',fgh:'<path d="M3 12h4l3-7 4 14 3-7h4"/>',ipt:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.8 5.7 3.8 9s-1.2 6.3-3.8 9c-2.6-2.7-3.8-5.7-3.8-9S9.4 5.7 12 3"/>',search:XI.search};
 const si=k=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SI[k]}</svg>`;
 function renderWSide(){const T=[['where','Where am I'],['path','Ping & traceroute'],['vpn','IPsec / VPN'],['cap','Packet capture']];
   let h=`<h6>Start</h6><a class="wnav${!cv&&$('ask').hidden?' on':''}" href="#" data-wn="home">${si('home')}<span class="t">Home</span></a><a class="wnav${!cv&&!$('ask').hidden?' on':''}" href="#" data-wn="ask">${si('check')}<span class="t">Before you start</span></a>
@@ -2940,6 +2940,7 @@ function renderWSide(){const T=[['where','Where am I'],['path','Ping & tracerout
     if(cv===k)for(const[t,l]of T)h+=`<a class="wnav sub${tab===t?' on':''}" href="#${k}${t==='where'?'':'-'+t}"><span class="t">${l}</span></a>`}
   h+=`<h6>Field tools</h6><a class="wnav" href="${FGH_URL}" target="_blank" rel="noopener" title="Live FortiGate analyzer: watches your PuTTY log">${si('fgh')}<span class="t">FortiGate Health</span><span class="ext">↗</span></a>
   <a class="wnav" href="https://realcyberjay-crypto.github.io/IP_Toolkit/" target="_blank" rel="noopener" title="Online IP tools: lookup, route check, subnet, IOC, global ping. Lookups use public services.">${si('ipt')}<span class="t">IP Toolkit</span><span class="ext">↗</span></a>
+  <a class="wnav" href="https://realcyberjay-crypto.github.io/Capture_Studio/" target="_blank" rel="noopener" title="Offline pcap / pcapng analyser: slowness, paths, DNS, DHCP, TLS, BGP, SIP, SMB, Kerberos and more">${si('cst')}<span class="t">Capture Studio</span><span class="ext">↗</span></a>
   <a class="wnav" href="#" data-wn="search">${si('search')}<span class="t">Search</span><kbd>${MODK==='⌘'?'⌘K':'Ctrl K'}</kbd></a>
   <div class="wfoot">CyberJay Field Notes<br>Runs offline · nothing leaves this device</div>`;
   $('wside').innerHTML=h}

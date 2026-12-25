@@ -33,3 +33,5 @@ Download `index.html` and open it in any modern browser — no install, no serve
 
 ---
 Part of **CyberJay Field Notes** · [@Real_CyberJay](https://x.com/Real_CyberJay)
+
+For saved `.pcap` / `.pcapng` files, use the companion tool **[Capture Studio](https://realcyberjay-crypto.github.io/Capture_Studio/)** (also linked under Field tools).
