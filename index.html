@@ -2490,8 +2490,17 @@ function tdArgs(a){const tk=a.match(/'[^']*'|"[^"]*"|\S+/g)||[],V=new Set(['-i',
   for(let i=0;i<tk.length;i++){const t=tk[i];if(t==='-i'){ifn=tk[++i]||'';continue}if(/^-i\S/.test(t)&&t.length>2&&!/^-[a-zA-Z]*i$/.test(t)){ifn=t.slice(2);continue}if(/^-[a-zA-Z]*i$/.test(t)&&t.length>2){ifn=tk[++i]||'';continue}if(V.has(t)){i++;continue}if(/^-/.test(t))continue;rest.push(t.replace(/^['"]|['"]$/g,''))}
   return{ifn,filter:rest.join(' ')}}
 const tsec=t=>{const m=t.match(/(\d+):(\d+):(\d+(?:\.\d+)?)/);return m?(+m[1])*3600+(+m[2])*60+(+m[3]):+t};
+function unwrapTerm(text){/* undo terminal wrapping: PuTTY pastes wrapped rows padded with spaces, or as separate lines */
+  const out=[],TS=/^\s*(\d{1,2}:\d\d:\d\d|\d{4}-\d\d-\d\d|\d+\s+\d+\.\d+|\d+:\s|\[|tcpdump|listening|reading from|\d+ packets?|\^C|%|[\w.-]+[#>$]|IP |ARP)/;
+  for(let l of text.split(/\r?\n/)){
+    const runs=[...l.matchAll(/ {20,}/g)];
+    if(runs.length&&runs[0].index>=40){const R=runs[0].index+runs[0][0].length;let W=Math.max(...runs.map(r=>r.index%R));if([79,131,199,239].includes(W))W++;if(!(W>=40&&W<=R))W=runs[0].index;let j='';for(let k=0;k*R<l.length;k++)j+=l.slice(k*R,k*R+W);l=j.replace(/\s+$/,'')}
+    const p=out.length?out[out.length-1]:'';
+    if(p&&l&&!TS.test(l)&&/^\s*\d{1,2}:\d\d:\d\d\.\d+\s/.test(p)&&(p.length===80||p.length===132||p.length===79||p.length===131)){out[out.length-1]=p+(p.length%2?' ':'')+l;continue}
+    out.push(l)}
+  return out.join('\n')}
 function parseCap(text){
-  const C={pk:[],cmd:'',ifn:'',filter:'',kind:'',host:'',summary:{}},raw=text.split(/\r?\n/),L=[];
+  const C={pk:[],cmd:'',ifn:'',filter:'',kind:'',host:'',summary:{}},raw=unwrapTerm(text).split(/\r?\n/),L=[];
   for(const r of raw){
     if(/^\s+0x[0-9a-f]{4}:/i.test(r))continue;
     if(/^\s+(in|out) slot\d|^\s+(peerid|pid|lis)=/i.test(r))continue;
